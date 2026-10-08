@@ -1,7 +1,7 @@
 {
   "id": "mobile-navigator",
   "name": "Mobile Navigator",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "minAppVersion": "1.4.0",
   "description": "手机优先的笔记目录：文件夹、最近、收藏、可保存分类与原生 Markdown 导航。",
   "author": "ZhaoFeng",

@@ -4,15 +4,15 @@
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "mobile-navigator-view";
-const DEFAULTS = { showEmptyFolders: true, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "vertical", iconSize: "medium", cardSize: "medium", skin: "theme", navigationWidth: 100, folderIconStyle: "outline", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "modified", sortDirection: "desc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
+const DEFAULTS = { showEmptyFolders: true, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "vertical", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "modified", sortDirection: "desc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
 const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
-const SKINS = [["theme", "Obsidian 经典"]];
+const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
 const COLOR_STYLES = [["theme", "跟随 Obsidian"]];
 const MULTICOLOR_STYLES = new Set();
 function normalizeAppearance(settings) {
-  settings.skin = "theme";
+  if (!SKINS.some(([id])=>id===settings.skin)) settings.skin = "soft";
   settings.colorStyle = "theme";
-  settings.folderIconStyle = "outline";
+  if (!FOLDER_ICON_STYLES.some(([id])=>id===settings.folderIconStyle)) settings.folderIconStyle = "flat";
   settings.folderIconColorMode = "theme";
   settings.colorFilter = "";
 }
@@ -50,10 +50,10 @@ const FILE_TYPES = [
 ];
 const ICON_SIZES = [["large", "大"], ["medium", "中"], ["small", "小"]];
 const VIEW_LAYOUTS = [["horizontal", "图标视图", "layout-grid"], ["vertical", "列表视图", "list"], ["cards", "卡片视图", "panels-top-left"]];
-const FOLDER_ICON_STYLES = [["outline", "Obsidian 文件夹"]];
+const FOLDER_ICON_STYLES = [["flat", "平面"], ["outline", "线框"], ["rounded", "圆润"], ["duotone", "双色"], ["layered", "叠层"], ["soft", "柔光"], ["3d", "立体"], ["glass", "玻璃"]];
 const validFolderColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 function applyFolderColor(container) {
-  container.style.setProperty("--mn-folder-color", "var(--icon-color, var(--text-muted))");
+  container.style.setProperty("--mn-folder-color", "var(--interactive-accent)");
 }
 function folderPaletteSlots(folders) {
   // Sort by path so changing the display order does not recolor siblings.
@@ -70,11 +70,74 @@ function folderPaletteSlots(folders) {
   return slots;
 }
 
-// Use the same Lucide folder icon as native Obsidian controls.
-function folderGlyph(parent) {
-  setIcon(parent, "folder");
-  const svg = parent.querySelector("svg");
-  svg?.classList.add("mn-folder-glyph");
+// Original vector designs share one canvas and a consistent visual footprint.
+// Colors resolve through currentColor, including gradients, so a theme change
+// updates existing icons immediately without rebuilding images or reading files.
+let folderGlyphSequence = 0;
+function folderGlyph(parent, style) {
+  const doc = parent.ownerDocument, ns = "http://www.w3.org/2000/svg";
+  const add = (tag, attrs, target) => {
+    const node = doc.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+    target.appendChild(node); return node;
+  };
+  const svg = add("svg", { viewBox: "0 0 64 64", class: "mn-folder-glyph", "data-style": style, "aria-hidden": "true", focusable: "false", fill: "none" }, parent);
+  const draw = (d, attrs = {}) => add("path", { d, ...attrs }, svg);
+  const body = "M5 20a7 7 0 0 1 7-7h12a6 6 0 0 1 4.5 2l4 4H52a7 7 0 0 1 7 7v21a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z";
+  const front = "M5 27a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v20a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z";
+  const gradient = stops => {
+    const id = `mn-folder-shade-${++folderGlyphSequence}`;
+    const defs = add("defs", {}, svg);
+    const paint = add("linearGradient", { id, x1: "0", y1: "0", x2: "0.3", y2: "1" }, defs);
+    for (const [offset, color, opacity] of stops) add("stop", { offset, "stop-color": color, "stop-opacity": opacity }, paint);
+    return `url(#${id})`;
+  };
+  switch (style) {
+    case "outline":
+      draw(body, { stroke: "currentColor", "stroke-width": 2.6, "stroke-linejoin": "round" });
+      draw("M6.5 25h51", { stroke: "currentColor", "stroke-width": 2.6, "stroke-linecap": "round" });
+      break;
+    case "rounded":
+      draw("M5 25c0-8 4-12 12-12h6c4 0 5 1 8 5l2 2h14c8 0 12 4 12 12v10c0 8-4 12-12 12H17C9 54 5 50 5 42Z", { fill: "currentColor" });
+      draw("M12 27h40", { stroke: "white", "stroke-opacity": .28, "stroke-width": 2, "stroke-linecap": "round" });
+      break;
+    case "duotone":
+      draw(body, { fill: "currentColor", opacity: .32 });
+      draw(front, { fill: "currentColor" });
+      draw("M15 44h13", { stroke: "white", "stroke-opacity": .75, "stroke-width": 3, "stroke-linecap": "round" });
+      break;
+    case "layered":
+      draw(body, { fill: "currentColor", opacity: .65 });
+      add("rect", { x: 11, y: 19, width: 42, height: 24, rx: 3, fill: "var(--background-primary)", stroke: "currentColor", "stroke-opacity": .25 }, svg);
+      draw("M16 24h31M16 28h25", { stroke: "currentColor", "stroke-opacity": .28, "stroke-width": 1.5, "stroke-linecap": "round" });
+      draw("M5 33a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v14a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z", { fill: "currentColor" });
+      break;
+    case "soft":
+      draw(body, { fill: "currentColor", opacity: .8 });
+      draw(front, { fill: "currentColor" });
+      draw(front, { fill: gradient([["0%", "white", .38], ["55%", "white", .05], ["100%", "black", .12]]) });
+      draw("M12 23h40", { stroke: "white", "stroke-opacity": .35, "stroke-width": 1.4, "stroke-linecap": "round" });
+      break;
+    case "3d": {
+      const face = "M5 31a5 5 0 0 1 5-5h38a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H12a7 7 0 0 1-7-7Z";
+      draw(body, { fill: "currentColor" });
+      draw("M54 27l5-3v23c0 4-3 7-7 7h-5l7-6Z", { fill: "black", opacity: .18 });
+      draw("M10 26l7-5h36l-5 5Z", { fill: "white", opacity: .22 });
+      draw(face, { fill: "currentColor" });
+      draw(face, { fill: gradient([["0%", "white", .32], ["100%", "black", .18]]) });
+      draw("M12 28h33", { stroke: "white", "stroke-opacity": .35, "stroke-width": 1.5, "stroke-linecap": "round" });
+      break;
+    }
+    case "glass":
+      draw(body, { fill: "currentColor", opacity: .32 });
+      draw(front, { fill: "currentColor", "fill-opacity": .24, stroke: "currentColor", "stroke-opacity": .72, "stroke-width": 1.4 });
+      draw(front, { fill: gradient([["0%", "white", .55], ["50%", "white", .1], ["100%", "currentColor", .24]]) });
+      draw("M12 24h39M9 30v14", { stroke: "white", "stroke-opacity": .65, "stroke-width": 1.5, "stroke-linecap": "round" });
+      break;
+    default:
+      draw(body, { fill: "currentColor", opacity: .75 });
+      draw(front, { fill: "currentColor" });
+  }
   return svg;
 }
 const SORT_LABELS = { name: "首字母", created: "创建时间", modified: "修改时间" };
@@ -786,13 +849,13 @@ function enhance(BasePlugin, core) {
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
       });
       new Setting(display).setName("显示文件和文件夹操作按钮").setDesc("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。").addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
-      new Setting(display).setName("隐藏手机顶部按钮").setDesc("只在手机导航阅读页隐藏原生顶部按钮，与底栏设置独立。")
-        .addToggle(control => control.setValue(this.plugin.settings.hideMobileTopButtons).onChange(async value => {
-          this.plugin.settings.hideMobileTopButtons = value; await this.plugin.saveSettings(); this.plugin.updateMobileChrome();
-        }));
-      new Setting(display).setName("手机底部操作栏").setDesc("保留 Obsidian 原生搜索、新建和标签页功能；跟随模式由宿主控制。")
-        .addDropdown(control => { for (const [id, label] of [["visible","固定"],["hidden","隐藏"],["floating","跟随 Obsidian"]]) control.addOption(id,label);
-          control.setValue(this.plugin.settings.mobileChrome).onChange(value => this.plugin.setMobileChrome(value)); });
+      new Setting(display).setName("文件夹 UI").addDropdown(d=>{for(const [id,label] of SKINS)d.addOption(id,label);d.setValue(this.plugin.settings.skin).onChange(v=>this.plugin.setSkin(v));});
+      new Setting(display).setName("文件夹图标").addDropdown(d=>{for(const [id,label] of FOLDER_ICON_STYLES)d.addOption(id,label);d.setValue(this.plugin.settings.folderIconStyle).onChange(v=>this.plugin.setFolderAppearance({style:v}));});
+      new Setting(display).setName("顶部导航样式").addDropdown(d=>{for(const [id,label] of [["framed","分段框架"],["tiles","独立模块"],["underline","标签栏"]])d.addOption(id,label);d.setValue(this.plugin.settings.navigationStyle).onChange(async v=>{this.plugin.settings.navigationStyle=v;await this.plugin.saveSettings();this.plugin.scheduleViewRefresh();});});
+      for(const [scope,label] of [["navigation","导航"],["note","笔记"]]) for(const [edge,name] of [["Top","上方操作按钮"],["Bottom","下方操作按钮"]]) {
+        const key=scope+edge+"Chrome";
+        new Setting(display).setName(label+" · "+name).addDropdown(d=>{for(const [id,title] of [["fixed","固定"],["hidden","隐藏"],["floating","浮动"]])d.addOption(id,title);d.setValue(this.plugin.settings[key]).onChange(async v=>{this.plugin.settings[key]=v;await this.plugin.saveSettings();this.plugin.updateMobileChrome();});});
+      }
       const previewSetting = new Setting(display).setName("Markdown 预览文字大小").setDesc("独立调整列表摘要、卡片正文和普通笔记阅读文字，不改变编辑器字号。");
       const previewSlider = element(previewSetting.controlEl,"input"); previewSlider.type="range"; previewSlider.min="80"; previewSlider.max="150"; previewSlider.step="10"; previewSlider.value=String(this.plugin.settings.previewTextSize); previewSlider.setAttribute("aria-label","Markdown 预览文字大小");
       const previewValue = element(previewSetting.controlEl,"output","",previewSlider.value+"%");
@@ -2413,10 +2476,22 @@ function enhance(BasePlugin, core) {
     async setMobileChrome(mode) {
       if (!MOBILE_CHROME_MODES.some(([value]) => value === mode)) return;
       this.settings.mobileChrome = mode;
+      this.settings.navigationBottomChrome=mode === "visible" ? "fixed" : mode;
       this.updateMobileChrome();
       await this.saveSettings();
       for (const block of this.cardBlocks) block.notifySizeChange();
       this.app.workspace.requestResize?.();
+    }
+    openQuickSettings(anchor) {
+      const menu=new CardsPopover(this,anchor,"快速设置");menu.el.classList.add("mn-quick-settings");
+      element(menu.el,"div","mn-popover-section-label","快速设置");
+      const field=(name,key,choices)=>{const row=element(menu.el,"label","mn-quick-setting-row");element(row,"span","",name);const select=element(row,"select");select.setAttribute("aria-label",name);for(const [id,label] of choices)element(select,"option","",label).value=id;select.value=this.settings[key];select.addEventListener("change",async()=>{this.settings[key]=select.value;await this.saveSettings();this.updateDocumentStyles();this.scheduleViewRefresh();});};
+      field("文件夹 UI","skin",SKINS);field("文件夹图标","folderIconStyle",FOLDER_ICON_STYLES);
+      field("导航样式","navigationStyle",[["framed","分段框架"],["tiles","独立模块"],["underline","标签栏"]]);
+      const scope=this.managedPaths.has(this.app.workspace.activeLeaf?.view?.file?.path)?"navigation":"note";
+      field("上方按钮",scope+"TopChrome",[["fixed","固定"],["hidden","隐藏"],["floating","浮动"]]);
+      field("下方按钮",scope+"BottomChrome",[["fixed","固定"],["hidden","隐藏"],["floating","浮动"]]);
+      menu.separator();menu.addItem("打开设置","settings",null,()=>this.openPluginSettings());menu.show();
     }
     updateMobileChrome() {
       const workspace = this.app.workspace;
@@ -2424,7 +2499,10 @@ function enhance(BasePlugin, core) {
       const enabled = !this.cardsUnloaded && profile.mobile && this.settings.cardNavigation;
       const isNavigation = view => enabled && this.managedPaths.has(view?.file?.path)
         && (view.getMode?.() ?? (view.previewMode?.containerEl?.style.display === "none" ? "source" : "preview")) === "preview";
-      for (const leaf of workspace.getLeavesOfType("markdown")) leaf.view.containerEl?.classList.toggle("mn-mobile-navigation", !!isNavigation(leaf.view));
+      for (const leaf of workspace.getLeavesOfType("markdown")) {
+        leaf.view.containerEl?.classList.toggle("mn-mobile-navigation", !!isNavigation(leaf.view));
+        leaf.view.containerEl?.classList.toggle("mn-mobile-content", !!enabled && !profile.tablet);
+      }
       const view = workspace.activeLeaf?.view;
       const active = isNavigation(view);
       const body = document.body;
@@ -2432,11 +2510,12 @@ function enhance(BasePlugin, core) {
       // Tablet headers also contain tabs and sidebar controls. Never apply
       // phone-wide hide/floating overrides to that native tablet navigation.
       body.classList.toggle("mn-mobile-chrome-hidden", false);
-      body.classList.toggle("mn-mobile-top-hidden", !!active && !profile.tablet && this.settings.hideMobileTopButtons);
-      body.classList.toggle("mn-mobile-bottom-hidden", !!active && !profile.tablet && this.settings.mobileChrome === "hidden");
-      body.classList.toggle("mn-mobile-chrome-visible", false);
-      body.classList.toggle("mn-mobile-bottom-fixed", !!active && !profile.tablet && this.settings.mobileChrome === "visible");
-      this.updateMobileSafeArea(active && !profile.tablet && this.settings.hideMobileTopButtons ? view.containerEl : null);
+      const supported=enabled && !profile.tablet && view?.file?.extension === "md";
+      const scope=active ? "navigation" : "note";
+      const top=this.settings[scope+"TopChrome"],bottom=this.settings[scope+"BottomChrome"];
+      for(const [cls,on] of [["mn-mobile-top-hidden",top === "hidden"],["mn-mobile-top-fixed",top === "fixed"],["mn-mobile-top-floating",top === "floating"],["mn-mobile-bottom-hidden",bottom === "hidden"],["mn-mobile-bottom-fixed",bottom === "fixed"]])body.classList.toggle(cls,!!supported && on);
+      body.classList.toggle("mn-mobile-chrome-visible",false);
+      this.updateMobileSafeArea(supported ? view.containerEl : null);
       // Mode changes do not always produce a file-open event. Watch only the
       // native mode wrappers, never the cards or the whole document subtree.
       const observedView = enabled ? view : null;
@@ -2614,8 +2693,19 @@ function enhance(BasePlugin, core) {
         }
         const reading = leaf.view.previewMode?.containerEl;
         const ordinaryReading = !this.cardsUnloaded && leaf.view.file?.extension === "md" && !this.managedPaths.has(leaf.view.file.path);
-        reading?.classList.toggle("mn-preview-sized", ordinaryReading);
-        if (reading) { if (ordinaryReading) reading.style.setProperty("--mn-preview-scale", String(this.settings.previewTextSize / 100)); else reading.style.removeProperty("--mn-preview-scale"); }
+        reading?.classList.remove("mn-preview-sized");
+        if(reading) {
+          reading.style.removeProperty("--mn-preview-scale");reading.style.removeProperty("--font-text-size");reading.style.removeProperty("--mn-reading-base-font");
+          if(ordinaryReading) {
+            for(const node of [reading,...reading.querySelectorAll(".mn-card-document,.mn-appearance")]) {
+              node.classList.remove("mn-card-document","mn-workbench-document","mn-appearance");delete node.dataset.mnSkin;delete node.dataset.mnColor;
+            }
+            if(this.settings.previewTextSize !== 100) {
+              const base=reading.ownerDocument.defaultView.getComputedStyle(reading).getPropertyValue("--font-text-size").trim() || "16px";
+              reading.style.setProperty("--mn-reading-base-font",base);reading.style.setProperty("--mn-preview-scale",String(this.settings.previewTextSize/100));reading.classList.add("mn-preview-sized");
+            }
+          }
+        }
         const preview = leaf.view.previewMode?.containerEl;
         if (preview) {
           if (!this.cardsUnloaded && this.settings.cardNavigation && this.managedPaths.has(leaf.view.file?.path)) applyAppearance(preview, this.settings);

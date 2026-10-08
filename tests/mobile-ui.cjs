@@ -87,16 +87,17 @@ exports.run=async (page,outDir)=>{
   await page.waitForFunction(()=>document.querySelector('.mn-update-status')?.textContent.includes('检查失败'));
   await page.getByRole('button',{name:'关闭',exact:true}).click();
   await page.getByRole('tab',{name:'显示',exact:true}).click();
-  assert.ok(await page.getByText('隐藏手机顶部按钮',{exact:true}).isVisible());
+  assert.ok(await page.getByText('导航 · 上方操作按钮',{exact:true}).isVisible());
+  assert.ok(await page.getByText('笔记 · 下方操作按钮',{exact:true}).isVisible());
   await page.getByRole('slider',{name:'Markdown 预览文字大小',exact:true}).fill('120');
   await page.getByRole('slider',{name:'Markdown 预览文字大小',exact:true}).dispatchEvent('input');
   await page.evaluate(()=>plugin.settingsSaveQueue);assert.equal(await page.evaluate(()=>plugin.settings.previewTextSize),120);
   assert.equal(await page.evaluate(()=>plugin.settings.textSize),100);
   await page.evaluate(()=>plugin.cardsSettings.containerEl.remove());
   await page.evaluate(()=>plugin.openCards());await settled();
-  for (const top of [true,false]) for (const bottom of ['hidden','visible','floating']) {
-    const result=await page.evaluate(({top,bottom})=>{plugin.settings.hideMobileTopButtons=top;plugin.settings.mobileChrome=bottom;plugin.updateMobileChrome();return {top:document.body.classList.contains('mn-mobile-top-hidden'),hidden:document.body.classList.contains('mn-mobile-bottom-hidden'),fixed:document.body.classList.contains('mn-mobile-bottom-fixed')};},{top,bottom});
-    assert.deepEqual(result,{top,hidden:bottom==='hidden',fixed:bottom==='visible'});
+  for (const top of ['fixed','hidden','floating']) for (const bottom of ['fixed','hidden','floating']) {
+    const result=await page.evaluate(({top,bottom})=>{plugin.settings.navigationTopChrome=top;plugin.settings.navigationBottomChrome=bottom;plugin.updateMobileChrome();return {top:document.body.classList.contains('mn-mobile-top-hidden'),hidden:document.body.classList.contains('mn-mobile-bottom-hidden'),fixed:document.body.classList.contains('mn-mobile-bottom-fixed')};},{top,bottom});
+    assert.deepEqual(result,{top:top==='hidden',hidden:bottom==='hidden',fixed:bottom==='fixed'});
   }
   await page.evaluate(async()=>{plugin.settings.hideMobileTopButtons=true;plugin.settings.mobileChrome='floating';await plugin.saveSettings();await plugin.loadSettings();plugin.updateMobileChrome();});
   assert.equal(await page.evaluate(()=>plugin.settings.collections.length),1);
@@ -136,6 +137,36 @@ exports.run=async (page,outDir)=>{
   });
   assert.deepEqual(migration,{pin:'科研/概述.md',folder:'科研',start:'favorites',op:'set',backup:'favorites',backupBlocked:'backup refused',originalKept:'favorites'});
   cases.push('1.0.0 settings backed up before migration; failed backup keeps original settings');
+  await page.evaluate(async()=>{
+    document.documentElement.style.setProperty('--font-text-size','22px');plugin.settings.previewTextSize=100;
+    await plugin.openOrdinaryFile(app.vault.getAbstractFileByPath('项目/界面改版计划.md'));
+    plugin.updateDocumentStyles();
+  });
+  assert.equal(await page.locator('.mn-preview-sized,.mn-card-document').count(),0);
+  const font=await page.evaluate(()=>{plugin.settings.previewTextSize=120;plugin.updateDocumentStyles();let reading=app.workspace.activeLeaf.view.previewMode.containerEl;const first=getComputedStyle(reading).getPropertyValue('--font-text-size');plugin.updateDocumentStyles();return [first,getComputedStyle(reading).getPropertyValue('--font-text-size')];});
+  assert.equal(font[0],font[1],'repeated update must not multiply font scaling');
+  cases.push('100 percent preserves native font; repeated scaling never compounds');
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone','emulate-mobile');plugin.settings.navigationTopChrome='hidden';plugin.settings.navigationBottomChrome='floating';plugin.settings.skin='soft';plugin.settings.folderIconStyle='flat';await plugin.openCards();});await settled();
+  await page.addStyleTag({content:':root{--background-primary:#fff;--background-secondary:#f6f6f7;--background-modifier-border:#e4e4e7;--text-normal:#24242a;--text-muted:#666;--interactive-accent:#8758e8}'});
+  for(const style of ['framed','tiles','underline']) {
+    await page.evaluate(async style=>{plugin.settings.navigationStyle=style;await plugin.openCards();},style);await settled();
+    await page.locator('.mn-mobile-page').screenshot({path:path.join(outDir,'navigation-'+style+'.png')});
+  }
+  await page.getByRole('button',{name:'导航设置',exact:true}).click();
+  assert.equal(await page.locator('.mn-quick-settings').count(),1);
+  assert.ok(await page.getByRole('button',{name:'打开设置',exact:true}).isVisible());
+  const pos=await page.evaluate(()=>({gear:document.querySelector('.mn-nav-settings').getBoundingClientRect().bottom,panel:document.querySelector('.mn-quick-settings').getBoundingClientRect().top}));
+  assert.ok(Math.abs(pos.panel-pos.gear)<20,'quick settings stays next to the gear');
+  await page.screenshot({path:path.join(outDir,'quick-settings.png'),fullPage:false});
+  await page.evaluate(()=>plugin.popover.close());
+  await page.evaluate(async()=>{plugin.settings.noteTopChrome='fixed';plugin.settings.noteBottomChrome='hidden';await plugin.openOrdinaryFile(app.vault.getAbstractFileByPath('项目/界面改版计划.md'));plugin.updateMobileChrome();});
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-top-fixed')),true);
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-bottom-hidden')),true);
+  await page.evaluate(()=>plugin.openCards());await settled();
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-top-hidden')),true);
+  assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-bottom-hidden')),false);
+  cases.push('anchored quick settings and independent note/navigation mobile chrome');
   await page.evaluate(()=>{plugin.onunload();plugin.cleanups.forEach(cleanup=>cleanup());});
   assert.equal(await page.locator('.mn-main-nav').count(),0);
   assert.equal(await page.locator('.mn-preview-sized').count(),0);

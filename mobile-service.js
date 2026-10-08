@@ -199,7 +199,14 @@ class MobileService {
   constructor(plugin, core) { this.plugin = plugin; this.app = plugin.app; this.core = core; this.filter = core.Filter; this.queue = Promise.resolve(); this.sheets = new Set(); }
   normalize() {
     const s = this.plugin.settings;
+    if(!s.folderUiRestored){s.skin="soft";s.folderIconStyle="flat";s.folderUiRestored=true;}
     s.hideMobileTopButtons = typeof s.hideMobileTopButtons === "boolean" ? s.hideMobileTopButtons : true;
+    for(const scope of ["navigation","note"]) {
+      const top=scope+"TopChrome",bottom=scope+"BottomChrome";
+      if(!["fixed","hidden","floating"].includes(s[top]))s[top]=scope === "navigation" && !s.hideMobileTopButtons ? "floating" : "hidden";
+      if(!["fixed","hidden","floating"].includes(s[bottom]))s[bottom]=scope === "navigation" ? ({visible:"fixed",hidden:"hidden",floating:"floating"}[s.mobileChrome] || "floating") : "floating";
+    }
+    if(!["framed","tiles","underline"].includes(s.navigationStyle))s.navigationStyle="framed";
     s.previewTextSize = [80,90,100,110,120,130,140,150].includes(s.previewTextSize) ? s.previewTextSize : 100;
     for (const key of ["workbenchPinned","workbenchFolders"]) s[key] = Array.isArray(s[key]) ? [...new Set(s[key].filter(x => typeof x === "string"))] : [];
     s.collections = Array.isArray(s.collections) ? s.collections.filter(c => c && typeof c.id === "string" && /^[\w-]+$/.test(c.id) && typeof c.name === "string").map(c => ({id:c.id,name:c.name.slice(0,60),filter:this.filter.normalizeFilter(c.filter)})) : [];
@@ -349,12 +356,13 @@ class MobileService {
     const page = el(root,"div",`mn-page mn-mobile-page mn-size-${plugin.settings.iconSize} mn-card-size-${plugin.settings.cardSize}`);
     helpers.applyAppearance(page,plugin.settings); helpers.applyFolderColor(page,plugin.settings); helpers.applyDeviceProfile(page,this.app);
     page.style.width = "100%"; page.style.setProperty("--mn-text-scale",String(plugin.settings.textSize/100)); page.style.setProperty("--mn-preview-scale",String(plugin.settings.previewTextSize/100));
+    page.dataset.mnNavigation=plugin.settings.navigationStyle;
     const header = el(page,"nav","mn-main-nav"); header.setAttribute("aria-label","主要导航");
     for (const [kind,label] of [["directory","目录"],["recent","最近"],["favorites","收藏"]]) {
       const button = action(header,label,() => kind === "directory" ? plugin.openCards("",false,block.navigationLeaf) : this.openView(kind,block.navigationLeaf),"mn-main-tab");
       const active = pageInfo.kind === kind || kind === "directory" && !["recent","favorites"].includes(pageInfo.kind); button.setAttribute("aria-current",active ? "page" : "false");
     }
-    const gear = action(header,"设置",() => plugin.openPluginSettings(),"mn-nav-settings","settings"); gear.setAttribute("aria-label","导航设置");
+    const gear = action(header,"设置",() => plugin.openQuickSettings(gear),"mn-nav-settings","ellipsis"); gear.setAttribute("aria-label","导航设置");
     const content = el(page,"div","mn-browser-content");
     block.renderSelectionBar(page,content);
     const all = this.visible(scan);
