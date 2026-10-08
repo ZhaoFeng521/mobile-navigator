@@ -2322,24 +2322,64 @@ class ActionSheet extends Sheet {
 class DisplaySheet extends Sheet {
   constructor(service) { super(service, "显示方式"); }
   build() {
-    const plugin = this.service.plugin, settings = plugin.settings;
-    const group = el(this.body, "div", "mn-display-choices");
-    for (const [id, name, icon] of [["horizontal", "图标", "layout-grid"],["vertical", "列表", "list"],["cards", "卡片", "panels-top-left"]]) {
-      const button = action(group, name, async () => { await plugin.setFolderLayout(id); this.sync(); }, "mn-display-choice", icon); button.dataset.layout = id;
+    this.modalEl.classList.add("mn-display-sheet");
+    const plugin = this.service.plugin;
+    const group = el(this.body,"div","mn-display-choices");
+    for (const [id,name,icon] of [["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]]) {
+      const button = action(group,name,() => this.run(async()=>{await plugin.setFolderLayout(id);this.sync();}),"mn-display-choice",icon); button.dataset.layout=id;
+      const check=el(button,"span","mn-choice-check");setIcon(check,"check");check.setAttribute("aria-hidden","true");
     }
-    this.size = select(this.body, "项目大小", [["small","小"],["medium","中"],["large","大"]], settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize, async value => {
-      if (settings.folderLayout === "cards") await plugin.setCardSize(value); else await plugin.setIconSize(value);
+    this.segment("项目大小","size",[["small","小"],["medium","中"],["large","大"]],async value=>{
+      if(plugin.settings.folderLayout === "cards") await plugin.setCardSize(value);else await plugin.setIconSize(value);
     });
-    this.sort = select(this.body, "排序", [["modified","修改时间"],["name","名称"],["created","创建时间"]], settings.sortBy, async value => { await plugin.setSort(value, value === "name" ? "asc" : "desc"); this.sync(); });
-    this.direction = select(this.body, "顺序", [["desc","倒序 / 新到旧"],["asc","正序 / 旧到新"]], settings.sortDirection, value => plugin.setSort(settings.sortBy, value));
-    action(this.footer, "完成", () => this.close(), "mod-cta"); this.sync();
+    this.segment("排序","sort",[["modified","修改时间"],["name","名称"],["created","创建时间"]],value=>plugin.setSort(value,value === "name" ? "asc" : "desc"));
+    const row=el(this.body,"div","mn-display-toggle-row");el(row,"span","mn-field-label","新到旧");
+    this.direction=action(row,"新到旧",()=>this.run(async()=>{await plugin.setSort(plugin.settings.sortBy,plugin.settings.sortDirection === "desc" ? "asc" : "desc");this.sync();}),"mn-switch");
+    this.direction.setAttribute("role","switch");
+    action(this.footer,"完成",()=>this.close(),"mod-cta");this.sync();
   }
-  sync() { const settings = this.service.plugin.settings; this.body.querySelectorAll("[data-layout]").forEach(node => node.setAttribute("aria-pressed", String(node.dataset.layout === settings.folderLayout))); if (this.size) this.size.value = settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize; if (this.sort) this.sort.value = settings.sortBy; if (this.direction) this.direction.value = settings.sortDirection; }
+  segment(label,key,values,change) {
+    const field=el(this.body,"section","mn-display-field");el(field,"div","mn-field-label",label);
+    const group=el(field,"div","mn-segment");group.setAttribute("aria-label",label);
+    for(const [id,name] of values){const button=action(group,name,()=>this.run(async()=>{await change(id);this.sync();}),"mn-segment-option");button.dataset[key]=id;}
+  }
+  sync() {
+    const settings=this.service.plugin.settings;
+    for(const [key,value] of [["layout",settings.folderLayout],["size",settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize],["sort",settings.sortBy]])
+      this.body.querySelectorAll(`[data-${key}]`).forEach(node=>node.setAttribute("aria-pressed",String(node.dataset[key]===value)));
+    this.direction.setAttribute("aria-checked",String(settings.sortDirection === "desc"));
+  }
+}
+class SavedFilterSheet extends Sheet {
+  constructor(service,block,filter,collection,scan,selectedId=null) {
+    super(service,"选择筛选");Object.assign(this,{block,filter,collection,scan});this.selected=selectedId || collection?.id || (filter ? "current" : "none");
+  }
+  build() {
+    this.modalEl.classList.add("mn-saved-filter-sheet");
+    const group=el(this.body,"div","mn-saved-filters");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","已保存的筛选");
+    const entries=[{id:"none",name:"不筛选",filter:null},...(this.filter&&!this.collection?[{id:"current",name:"当前筛选",filter:this.filter}]:[]),...this.service.plugin.settings.collections];
+    for(const item of entries){
+      const row=action(group,item.name,()=>{this.selected=item.id;this.sync();},"mn-saved-filter-option","folder-search");row.dataset.filterId=item.id;row.setAttribute("role","radio");
+      if(item.filter)el(row,"small","mn-saved-filter-summary",this.service.filter.summary(item.filter));
+      const check=el(row,"span","mn-filter-choice-check");setIcon(check,"check");check.setAttribute("aria-hidden","true");
+    }
+    action(this.footer,"确认",()=>this.run(async()=>{
+      if(this.selected === "none"){
+        if(this.block.mobilePage?.kind === "folder")await this.service.plugin.openCards(this.block.folderPath,false,this.block.navigationLeaf);
+        else await this.service.openView("root",this.block.navigationLeaf);
+      }else if(this.selected === "current")await this.service.openFilter(this.filter,this.block.navigationLeaf);
+      else await this.service.openPage({kind:"collection",collectionId:this.selected},this.block.navigationLeaf);
+      this.close();
+    }),"mod-cta");
+    action(this.footer,"新建",()=>{this.close();new FilterSheet(this.service,this.block,{folder:this.block.mobilePage?.kind === "folder"?this.block.folderPath:""},null,this.scan,value=>new SavedFilterSheet(this.service,this.block,null,null,this.scan,value.id).open()).open();},"mn-secondary-action","plus");
+    this.sync();
+  }
+  sync(){this.body.querySelectorAll("[data-filter-id]").forEach(node=>node.setAttribute("aria-checked",String(node.dataset.filterId===this.selected)));}
 }
 class FilterSheet extends Sheet {
-  constructor(service, block, filter, collection = null, scan = null) {
+  constructor(service, block, filter, collection = null, scan = null, onSaved = null) {
     super(service, collection ? "编辑常用分类" : "筛选笔记"); this.block = block;
-    this.draft = service.filter.normalizeFilter(filter); this.collection = collection; this.scan = scan;
+    this.draft = service.filter.normalizeFilter(filter); this.collection = collection; this.scan = scan; this.onSaved=onSaved;
   }
   async build() {
     const F = this.service.filter;
@@ -2415,7 +2455,7 @@ class FilterSheet extends Sheet {
     const value = {id: this.collection?.id || uuid(), name, filter: this.service.filter.normalizeFilter(this.draft)};
     const index = settings.collections.findIndex(c => c.id === value.id);
     if (index < 0) settings.collections.push(value); else settings.collections[index] = value;
-    await this.service.plugin.saveSettings(); this.service.plugin.scheduleViewRefresh(); this.close();
+    await this.service.plugin.saveSettings(); this.service.plugin.scheduleViewRefresh(); this.close(); this.onSaved?.(value);
   }
 }
 class MobileService {
@@ -2607,29 +2647,25 @@ class MobileService {
       if (pageInfo.kind === "recent") node = {...node,childFolders:[],directNotes:[...all.notes].sort((a,b) => b.stat.mtime-a.stat.mtime)};
       if (pageInfo.kind === "favorites") node = {...node,childFolders:all.folders.filter(f => plugin.settings.workbenchFolders.includes(f.absPath)),directNotes:all.notes.filter(f => plugin.settings.workbenchPinned.includes(f.path))};
       if (filter) node = {...node,childFolders:[],directNotes:all.notes.filter(f => this.filter.matches(f,this.app.metadataCache.getFileCache(f),filter))};
-      const pathbar = el(content,"div","mn-location-bar");
-      const parent = pageInfo.kind === "folder" ? block.folderPath.includes("/") ? block.folderPath.slice(0,block.folderPath.lastIndexOf("/")) : "root" : "directory";
-      action(pathbar,parent === "directory" ? "目录" : parent === "root" ? "所有文件" : parent.split("/").pop(),() => parent === "directory" ? plugin.openCards("",false,block.navigationLeaf) : parent === "root" ? this.openView("root",block.navigationLeaf) : plugin.openCards(parent,false,block.navigationLeaf),"mn-parent-button","chevron-left");
-      const title = collection?.name || ({root:"所有文件",recent:"最近",favorites:"收藏",filtered:"筛选结果"})[pageInfo.kind] || node.name;
-      const titleRow = el(content,"div","mn-result-heading"); const text = el(titleRow,"div"); el(text,"h2","mn-location-title",title); el(text,"small","mn-result-count",`${node.directNotes.length} 篇${node.childFolders.length ? " · " + node.childFolders.length + " 个文件夹" : ""}`);
-      if (!["recent","favorites"].includes(pageInfo.kind)) action(titleRow,"筛选"+(filter ? " · " + (filter.tags.length+(filter.status!==""?1:0)+filter.properties.length) : ""),() => new FilterSheet(this,block,filter || {folder:pageInfo.kind === "folder" ? block.folderPath : ""},collection,scan).open(),"mn-filter-button","filter");
-      action(titleRow,"…",() => new ActionSheet(this,"页面操作",[
-        ["新建笔记","file-plus",() => plugin.showCreation("note",pageInfo.kind === "folder" ? block.folderPath : null,block.navigationLeaf)],
-        ["新建文件夹","folder-plus",() => plugin.showCreation("folder",pageInfo.kind === "folder" ? block.folderPath : null,block.navigationLeaf)],
-        ["刷新","refresh-cw",() => {plugin.notePreviews.clear();return block.render();}]
-      ]).open(),"mn-result-more").setAttribute("aria-label","页面操作");
-      const tools = el(content,"div","mn-result-tools");
-      action(tools,pageInfo.kind === "recent" ? "修改时间 ↓" : ({name:"名称",modified:"修改时间",created:"创建时间"})[plugin.settings.sortBy]+(plugin.settings.sortDirection === "desc" ? " ↓" : " ↑"),() => new DisplaySheet(this).open());
-      action(tools,({horizontal:"图标",vertical:"列表",cards:"卡片"})[plugin.settings.folderLayout]+" ⌄",() => new DisplaySheet(this).open(),"mn-view-button");
-      if (filter) {
-        const active = el(content,"div","mn-active-filter"); action(active,this.filter.summary(filter),() => new FilterSheet(this,block,filter,collection,scan).open(),"mn-filter-summary");
-        action(active,"清除",() => pageInfo.kind === "collection" ? this.openFilter({},block.navigationLeaf) : this.openFilter({folder:filter.folder,includeSubfolders:filter.includeSubfolders},block.navigationLeaf),"mn-clear-filter");
+      const tools=el(content,"div","mn-compact-toolbar");
+      const stats=el(tools,"div","mn-compact-stats");
+      if(pageInfo.kind === "folder"){
+        const parent=block.folderPath.includes("/")?block.folderPath.slice(0,block.folderPath.lastIndexOf("/")):"root";
+        const back=action(stats,node.name,()=>parent === "root"?this.openView("root",block.navigationLeaf):plugin.openCards(parent,false,block.navigationLeaf),"mn-folder-location","chevron-left");back.setAttribute("aria-label","返回上级："+node.name);
+      }
+      el(stats,"small","mn-result-count",`${node.directNotes.length} 篇 · ${node.childFolders.length} 个文件夹`);
+      const controls=el(tools,"div","mn-compact-controls");
+      action(controls,({name:"名称",modified:"修改时间",created:"创建时间"})[plugin.settings.sortBy]+(plugin.settings.sortDirection === "desc"?" ↓":" ↑"),()=>plugin.setSort("modified",plugin.settings.sortDirection === "desc"?"asc":"desc"),"mn-sort-button");
+      action(controls,({horizontal:"图标",vertical:"列表",cards:"卡片"})[plugin.settings.folderLayout]+" ⌄",()=>new DisplaySheet(this).open(),"mn-view-button");
+      if(!["recent","favorites"].includes(pageInfo.kind)){
+        const button=action(controls,"筛选",()=>new SavedFilterSheet(this,block,filter,collection,scan).open(),"mn-filter-button","filter");
+        button.setAttribute("aria-label","筛选");button.setAttribute("aria-pressed",String(!!filter));button.title=collection?.name || (filter?this.filter.summary(filter):"选择已保存的筛选");
       }
       await plugin.prepareNotePreviews(node.directNotes);
       if (version !== block.renderVersion || plugin.cardsUnloaded) return;
       block.quickFilter = "all";
       const items = el(content,"div","mn-result-items");
-      block.renderItems(items,node,"",plugin.settings.folderLayout,pageInfo.kind === "recent");
+      block.renderItems(items,node,"",plugin.settings.folderLayout);
       if (filter?.folder && !(this.app.vault.getAbstractFileByPath(filter.folder) instanceof TFolder)) el(content,"p","mn-empty-hint","分类的文件夹范围已失效，请编辑筛选范围。");
     }
     if (version !== block.renderVersion) return;
@@ -2967,22 +3003,17 @@ const navigatorCardsExtension = (() => { const module = { exports: {} }; const e
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "mobile-navigator-view";
-const DEFAULTS = { showEmptyFolders: true, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "vertical", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "modified", sortDirection: "desc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
+const DEFAULTS = { showEmptyFolders: true, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "vertical", iconSize: "medium", cardSize: "medium", skin: "theme", navigationWidth: 100, folderIconStyle: "outline", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "modified", sortDirection: "desc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
 const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
-const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
-const COLOR_STYLES = [["theme", "跟随 Obsidian"], ["sage", "雾绿书房 · 单色"], ["sand", "暖纸书笺 · 单色"], ["blue", "雾蓝极简 · 单色"], ["rose", "玫瑰灰 · 单色"], ["lavender", "暮光花园 · 多彩"], ["nord", "北欧极光 · 多彩"], ["latte", "奶油彩绘 · 多彩"]];
-const MULTICOLOR_STYLES = new Set(["lavender", "nord", "latte"]);
+const SKINS = [["theme", "Obsidian 经典"]];
+const COLOR_STYLES = [["theme", "跟随 Obsidian"]];
+const MULTICOLOR_STYLES = new Set();
 function normalizeAppearance(settings) {
-  // Preserve the old palette when migrating the removed cabinet layout.
-  if (settings.skin === "cabinet") {
-    settings.skin = "paper";
-    if (!COLOR_STYLES.some(([value]) => value === settings.colorStyle)) settings.colorStyle = "sage";
-  }
-  if (!SKINS.some(([value]) => value === settings.skin)) settings.skin = DEFAULTS.skin;
-  // Legacy skins carried both shape and palette. Migrate only when no separate
-  // palette was saved; subsequent shape changes never change the chosen color.
-  if (!COLOR_STYLES.some(([value]) => value === settings.colorStyle))
-    settings.colorStyle = settings.skin === "soft" ? "lavender" : settings.skin === "theme" ? "theme" : "sage";
+  settings.skin = "theme";
+  settings.colorStyle = "theme";
+  settings.folderIconStyle = "outline";
+  settings.folderIconColorMode = "theme";
+  settings.colorFilter = "";
 }
 function applyAppearance(container, settings) {
   container.classList.add("mn-appearance");
@@ -3018,10 +3049,10 @@ const FILE_TYPES = [
 ];
 const ICON_SIZES = [["large", "大"], ["medium", "中"], ["small", "小"]];
 const VIEW_LAYOUTS = [["horizontal", "图标视图", "layout-grid"], ["vertical", "列表视图", "list"], ["cards", "卡片视图", "panels-top-left"]];
-const FOLDER_ICON_STYLES = [["flat", "平面"], ["outline", "线框"], ["rounded", "圆润"], ["duotone", "双色"], ["layered", "叠层"], ["soft", "柔光"], ["3d", "立体"], ["glass", "玻璃"]];
+const FOLDER_ICON_STYLES = [["outline", "Obsidian 文件夹"]];
 const validFolderColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
-function applyFolderColor(container, settings) {
-  container.style.setProperty("--mn-folder-color", settings.folderIconColorMode === "custom" ? settings.folderIconColor : "var(--interactive-accent)");
+function applyFolderColor(container) {
+  container.style.setProperty("--mn-folder-color", "var(--icon-color, var(--text-muted))");
 }
 function folderPaletteSlots(folders) {
   // Sort by path so changing the display order does not recolor siblings.
@@ -3038,78 +3069,15 @@ function folderPaletteSlots(folders) {
   return slots;
 }
 
-// Original vector designs share one canvas and a consistent visual footprint.
-// Colors resolve through currentColor, including gradients, so a theme change
-// updates existing icons immediately without rebuilding images or reading files.
-let folderGlyphSequence = 0;
-function folderGlyph(parent, style) {
-  const doc = parent.ownerDocument, ns = "http://www.w3.org/2000/svg";
-  const add = (tag, attrs, target) => {
-    const node = doc.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
-    target.appendChild(node); return node;
-  };
-  const svg = add("svg", { viewBox: "0 0 64 64", class: "mn-folder-glyph", "data-style": style, "aria-hidden": "true", focusable: "false", fill: "none" }, parent);
-  const draw = (d, attrs = {}) => add("path", { d, ...attrs }, svg);
-  const body = "M5 20a7 7 0 0 1 7-7h12a6 6 0 0 1 4.5 2l4 4H52a7 7 0 0 1 7 7v21a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z";
-  const front = "M5 27a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v20a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z";
-  const gradient = stops => {
-    const id = `mn-folder-shade-${++folderGlyphSequence}`;
-    const defs = add("defs", {}, svg);
-    const paint = add("linearGradient", { id, x1: "0", y1: "0", x2: "0.3", y2: "1" }, defs);
-    for (const [offset, color, opacity] of stops) add("stop", { offset, "stop-color": color, "stop-opacity": opacity }, paint);
-    return `url(#${id})`;
-  };
-  switch (style) {
-    case "outline":
-      draw(body, { stroke: "currentColor", "stroke-width": 2.6, "stroke-linejoin": "round" });
-      draw("M6.5 25h51", { stroke: "currentColor", "stroke-width": 2.6, "stroke-linecap": "round" });
-      break;
-    case "rounded":
-      draw("M5 25c0-8 4-12 12-12h6c4 0 5 1 8 5l2 2h14c8 0 12 4 12 12v10c0 8-4 12-12 12H17C9 54 5 50 5 42Z", { fill: "currentColor" });
-      draw("M12 27h40", { stroke: "white", "stroke-opacity": .28, "stroke-width": 2, "stroke-linecap": "round" });
-      break;
-    case "duotone":
-      draw(body, { fill: "currentColor", opacity: .32 });
-      draw(front, { fill: "currentColor" });
-      draw("M15 44h13", { stroke: "white", "stroke-opacity": .75, "stroke-width": 3, "stroke-linecap": "round" });
-      break;
-    case "layered":
-      draw(body, { fill: "currentColor", opacity: .65 });
-      add("rect", { x: 11, y: 19, width: 42, height: 24, rx: 3, fill: "var(--background-primary)", stroke: "currentColor", "stroke-opacity": .25 }, svg);
-      draw("M16 24h31M16 28h25", { stroke: "currentColor", "stroke-opacity": .28, "stroke-width": 1.5, "stroke-linecap": "round" });
-      draw("M5 33a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v14a7 7 0 0 1-7 7H12a7 7 0 0 1-7-7Z", { fill: "currentColor" });
-      break;
-    case "soft":
-      draw(body, { fill: "currentColor", opacity: .8 });
-      draw(front, { fill: "currentColor" });
-      draw(front, { fill: gradient([["0%", "white", .38], ["55%", "white", .05], ["100%", "black", .12]]) });
-      draw("M12 23h40", { stroke: "white", "stroke-opacity": .35, "stroke-width": 1.4, "stroke-linecap": "round" });
-      break;
-    case "3d": {
-      const face = "M5 31a5 5 0 0 1 5-5h38a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6H12a7 7 0 0 1-7-7Z";
-      draw(body, { fill: "currentColor" });
-      draw("M54 27l5-3v23c0 4-3 7-7 7h-5l7-6Z", { fill: "black", opacity: .18 });
-      draw("M10 26l7-5h36l-5 5Z", { fill: "white", opacity: .22 });
-      draw(face, { fill: "currentColor" });
-      draw(face, { fill: gradient([["0%", "white", .32], ["100%", "black", .18]]) });
-      draw("M12 28h33", { stroke: "white", "stroke-opacity": .35, "stroke-width": 1.5, "stroke-linecap": "round" });
-      break;
-    }
-    case "glass":
-      draw(body, { fill: "currentColor", opacity: .32 });
-      draw(front, { fill: "currentColor", "fill-opacity": .24, stroke: "currentColor", "stroke-opacity": .72, "stroke-width": 1.4 });
-      draw(front, { fill: gradient([["0%", "white", .55], ["50%", "white", .1], ["100%", "currentColor", .24]]) });
-      draw("M12 24h39M9 30v14", { stroke: "white", "stroke-opacity": .65, "stroke-width": 1.5, "stroke-linecap": "round" });
-      break;
-    default:
-      draw(body, { fill: "currentColor", opacity: .75 });
-      draw(front, { fill: "currentColor" });
-  }
+// Use the same Lucide folder icon as native Obsidian controls.
+function folderGlyph(parent) {
+  setIcon(parent, "folder");
+  const svg = parent.querySelector("svg");
+  svg?.classList.add("mn-folder-glyph");
   return svg;
 }
 const SORT_LABELS = { name: "首字母", created: "创建时间", modified: "修改时间" };
-const COLORS = { red: { label: "红色", value: "#b98683" }, yellow: { label: "黄色", value: "#baa36b" }, blue: { label: "蓝色", value: "#7e9caf" } };
+const COLORS = {};
 const QUICK_FILTERS = [["all", "所有"], ["recent", "最近"], ["md", "MD 文件"], ["pdf", "PDF 文件"], ["canvas", "Canvas 文件"], ...Object.entries(COLORS).map(([color, info]) => [color, info.label + "标记"])];
 const RECENT_GROUPS = ["最近三天", "最近一周", "最近一个月"];
 
@@ -3812,14 +3780,6 @@ function enhance(BasePlugin, core) {
       take("rebuildAll", pages);
       new Setting(pages).setName("删除全部导航页").setDesc("包含 Home 和孤立导航页。移至 .trash 后暂停自动生成，不删除普通笔记。").addButton(b => b.setButtonText("删除全部导航页…").setWarning().onClick(() => this.plugin.deleteAllNavigatorPages()));
       const display = group("display", "卡片与文件列表");
-      new Setting(display).setName("颜色风格").setDesc("四种单色与三种多彩主题，应用到整个 Obsidian；自动适配浅深色。跟随 Obsidian 时恢复宿主配色，UI 排版单独选择。").addDropdown(d => {
-        for (const [value, label] of COLOR_STYLES) d.addOption(value, label);
-        d.setValue(this.plugin.settings.colorStyle).onChange(value => this.plugin.setColorStyle(value));
-      });
-      new Setting(display).setName("UI 风格").setDesc("选择纸页、圆角、无框画廊等五种排版，与上方颜色风格自由组合。只影响插件的导航页面。").addDropdown(d => {
-        for (const [value, label] of SKINS) d.addOption(value, label);
-        d.setValue(this.plugin.settings.skin).onChange(value => this.plugin.setSkin(value));
-      });
       new Setting(display).setName("浏览视图").setDesc("选择图标、列表或首图加正文的卡片，也可在导航页的“显示”菜单切换。").addDropdown(d => {
         for (const [layout, label] of VIEW_LAYOUTS) d.addOption(layout, label);
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
@@ -3879,39 +3839,6 @@ function enhance(BasePlugin, core) {
         this.plugin.settings.hideNavigatorFiles = !value; this.plugin.updateHiddenFileStyles(); await this.plugin.saveSettings();
       }));
       take("pinMocToTop", display);
-      const folderIcons = group("display", "文件夹图标");
-      folderIcons.classList.add("mn-folder-icon-settings");
-      element(folderIcons, "p", "mn-settings-description", "图标和列表视图均生效。多彩主题自动搭配不同文件夹色，单色主题使用统一主色；自定义颜色与红黄蓝标记仍优先显示。");
-      const palette = new Setting(folderIcons).setName("图标颜色");
-      const gallery = element(folderIcons, "div", "mn-folder-style-gallery");
-      gallery.setAttribute("role", "group"); gallery.setAttribute("aria-label", "文件夹图标样式");
-      const custom = element(palette.controlEl, "div", "mn-folder-custom-color");
-      const colorInput = element(custom, "input", "mn-folder-color-input");
-      colorInput.type = "color"; colorInput.setAttribute("aria-label", "文件夹颜色");
-      const colorValue = element(custom, "output", "mn-folder-color-value");
-      const refreshFolderChoices = () => {
-        applyFolderColor(gallery, this.plugin.settings);
-        custom.hidden = this.plugin.settings.folderIconColorMode !== "custom";
-        colorInput.value = colorValue.textContent = this.plugin.settings.folderIconColor;
-        for (const choice of gallery.children) choice.setAttribute("aria-pressed", String(choice.dataset.style === this.plugin.settings.folderIconStyle));
-      };
-      const changeFolderAppearance = changes => {
-        const save = this.plugin.setFolderAppearance(changes);
-        refreshFolderChoices(); return save;
-      };
-      palette.addDropdown(d => d.addOption("theme", "跟随颜色风格").addOption("custom", "自定义颜色")
-        .setValue(this.plugin.settings.folderIconColorMode).onChange(mode => changeFolderAppearance({ mode })));
-      // Keep the native color picker beside its mode selector in both layouts.
-      palette.controlEl.appendChild(custom);
-      colorInput.addEventListener("input", () => changeFolderAppearance({ color: colorInput.value }).catch(error => new Notice(`图标颜色保存失败：${error.message}`)));
-      for (const [style, label] of FOLDER_ICON_STYLES) {
-        const choice = button(gallery, label, null, () => changeFolderAppearance({ style }), "mn-folder-style-choice");
-        choice.dataset.style = style; choice.setAttribute("aria-label", `文件夹图标：${label}`);
-        const preview = element(choice, "span", "mn-folder-style-preview"); folderGlyph(preview, style);
-        choice.prepend(preview);
-        const check = element(choice, "span", "mn-folder-style-check"); check.setAttribute("aria-hidden", "true"); setIcon(check, "check");
-      }
-      refreshFolderChoices();
       const types = group("filter", "文件类型"); take("visibleExtensions", types);
       const hidden = group("filter", "隐藏文件夹");
       new Setting(hidden).setName("显示 0 项文件夹").setDesc("关闭后隐藏没有可浏览文件的目录；包含子目录中的文件，按当前文件类型和隐藏规则计数。").addToggle(t => t.setValue(this.plugin.settings.showEmptyFolders !== false).onChange(async value => {
@@ -5122,7 +5049,6 @@ function enhance(BasePlugin, core) {
         menu.addItem("在新标签页后台打开", "copy-plus", null, () => this.openFileInBackground(file, navigator ? "preview" : null));
         menu.separator();
       }
-      menu.colors(this.itemColor(tagPath), false, color => this.setItemColor(tagPath, color));
       if (navigator) {
         const folder = this.app.vault.getAbstractFileByPath(tagPath);
         if (folder instanceof TFolder && !folder.isRoot()) {
@@ -5410,17 +5336,6 @@ function enhance(BasePlugin, core) {
         menu.addItem(title, icon, this.settings.folderLayout === layout, () => this.setFolderLayout(layout));
       }
       menu.separator();
-      for (const [title, choices, current, change] of [
-        ["颜色风格", COLOR_STYLES, this.settings.colorStyle, value => this.setColorStyle(value)],
-        ["UI 风格", SKINS, this.settings.skin, value => this.setSkin(value)]
-      ]) {
-        const picker = element(menu.el, "label", "mn-skin-picker", title);
-        const select = element(picker, "select"); select.setAttribute("aria-label", title);
-        for (const [value, label] of choices) { const option = element(select, "option", "", label); option.value = value; }
-        select.value = current;
-        select.addEventListener("change", () => menu.pick(() => change(select.value)));
-      }
-      menu.separator();
       if (["horizontal", "cards"].includes(this.settings.folderLayout)) {
         const cardView = this.settings.folderLayout === "cards";
         const sizes = element(menu.el, "div", "mn-size-options");
@@ -5439,7 +5354,6 @@ function enhance(BasePlugin, core) {
       menu.addItem("反向排序", "arrow-up-down", this.settings.sortDirection !== defaultDirection,
         () => this.setSort(this.settings.sortBy, this.settings.sortDirection === "asc" ? "desc" : "asc"));
       menu.separator();
-      menu.colors(this.settings.colorFilter, true, color => this.setColorFilter(color));
       menu.show();
     }
     async setFolderLayout(layout) {

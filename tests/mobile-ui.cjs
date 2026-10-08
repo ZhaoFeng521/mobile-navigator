@@ -48,12 +48,15 @@ exports.run=async (page,outDir)=>{
   await page.evaluate(()=>plugin.setFolderLayout('vertical'));await settled();
   cases.push('three loaded visible list images, single card cover and display sheet');
   await page.getByRole('button',{name:'筛选',exact:true}).click();
+  assert.equal(await page.locator('.mn-saved-filter-sheet').count(),1);
+  await page.getByRole('button',{name:'新建',exact:true}).click();
   await page.getByRole('searchbox',{name:'标签',exact:true}).fill('#项目');
   await page.locator('[aria-label="状态 · status"]').fill('进行中');
   await page.getByRole('textbox',{name:'分类名称',exact:true}).fill('进行中的项目');
   await page.screenshot({path:path.join(outDir,'04-filter.png'),fullPage:true});
   await page.getByRole('button',{name:'保存为常用',exact:true}).click();
   await page.waitForFunction(()=>plugin.settings.collections.length===1);
+  await page.getByRole('button',{name:'确认',exact:true}).click();await settled();
   await page.getByRole('button',{name:'目录',exact:true}).first().click();await settled();
   assert.equal(await page.locator('.mn-collection-row').count(),1);
   await page.getByRole('button',{name:/^进行中的项目/}).click();await settled();
@@ -74,7 +77,9 @@ exports.run=async (page,outDir)=>{
   await page.getByRole('button',{name:'最近',exact:true}).click();await settled();
   assert.equal(await page.getByRole('button',{name:/^筛选/}).count(),0);
   assert.ok(await page.locator('.mn-note-row').count()>1);
-  cases.push('favorites and recent isolated from folder filters');
+  assert.equal(await page.locator('.mn-location-bar,.mn-result-heading').count(),0);
+  assert.equal(await page.locator('.mn-compact-controls button').count(),2);
+  cases.push('favorites and recent isolated from folder filters, compact toolbar without redundant headers');
   await page.evaluate(()=>{document.body.appendChild(plugin.cardsSettings.containerEl);plugin.cardsSettings.display();});
   assert.equal(await page.getByRole('button',{name:'检查更新',exact:true}).count(),1);
   assert.equal(await page.getByRole('textbox',{name:'密钥',exact:true}).count(),0);

@@ -59,24 +59,64 @@ class ActionSheet extends Sheet {
 class DisplaySheet extends Sheet {
   constructor(service) { super(service, "显示方式"); }
   build() {
-    const plugin = this.service.plugin, settings = plugin.settings;
-    const group = el(this.body, "div", "mn-display-choices");
-    for (const [id, name, icon] of [["horizontal", "图标", "layout-grid"],["vertical", "列表", "list"],["cards", "卡片", "panels-top-left"]]) {
-      const button = action(group, name, async () => { await plugin.setFolderLayout(id); this.sync(); }, "mn-display-choice", icon); button.dataset.layout = id;
+    this.modalEl.classList.add("mn-display-sheet");
+    const plugin = this.service.plugin;
+    const group = el(this.body,"div","mn-display-choices");
+    for (const [id,name,icon] of [["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]]) {
+      const button = action(group,name,() => this.run(async()=>{await plugin.setFolderLayout(id);this.sync();}),"mn-display-choice",icon); button.dataset.layout=id;
+      const check=el(button,"span","mn-choice-check");setIcon(check,"check");check.setAttribute("aria-hidden","true");
     }
-    this.size = select(this.body, "项目大小", [["small","小"],["medium","中"],["large","大"]], settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize, async value => {
-      if (settings.folderLayout === "cards") await plugin.setCardSize(value); else await plugin.setIconSize(value);
+    this.segment("项目大小","size",[["small","小"],["medium","中"],["large","大"]],async value=>{
+      if(plugin.settings.folderLayout === "cards") await plugin.setCardSize(value);else await plugin.setIconSize(value);
     });
-    this.sort = select(this.body, "排序", [["modified","修改时间"],["name","名称"],["created","创建时间"]], settings.sortBy, async value => { await plugin.setSort(value, value === "name" ? "asc" : "desc"); this.sync(); });
-    this.direction = select(this.body, "顺序", [["desc","倒序 / 新到旧"],["asc","正序 / 旧到新"]], settings.sortDirection, value => plugin.setSort(settings.sortBy, value));
-    action(this.footer, "完成", () => this.close(), "mod-cta"); this.sync();
+    this.segment("排序","sort",[["modified","修改时间"],["name","名称"],["created","创建时间"]],value=>plugin.setSort(value,value === "name" ? "asc" : "desc"));
+    const row=el(this.body,"div","mn-display-toggle-row");el(row,"span","mn-field-label","新到旧");
+    this.direction=action(row,"新到旧",()=>this.run(async()=>{await plugin.setSort(plugin.settings.sortBy,plugin.settings.sortDirection === "desc" ? "asc" : "desc");this.sync();}),"mn-switch");
+    this.direction.setAttribute("role","switch");
+    action(this.footer,"完成",()=>this.close(),"mod-cta");this.sync();
   }
-  sync() { const settings = this.service.plugin.settings; this.body.querySelectorAll("[data-layout]").forEach(node => node.setAttribute("aria-pressed", String(node.dataset.layout === settings.folderLayout))); if (this.size) this.size.value = settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize; if (this.sort) this.sort.value = settings.sortBy; if (this.direction) this.direction.value = settings.sortDirection; }
+  segment(label,key,values,change) {
+    const field=el(this.body,"section","mn-display-field");el(field,"div","mn-field-label",label);
+    const group=el(field,"div","mn-segment");group.setAttribute("aria-label",label);
+    for(const [id,name] of values){const button=action(group,name,()=>this.run(async()=>{await change(id);this.sync();}),"mn-segment-option");button.dataset[key]=id;}
+  }
+  sync() {
+    const settings=this.service.plugin.settings;
+    for(const [key,value] of [["layout",settings.folderLayout],["size",settings.folderLayout === "cards" ? settings.cardSize : settings.iconSize],["sort",settings.sortBy]])
+      this.body.querySelectorAll(`[data-${key}]`).forEach(node=>node.setAttribute("aria-pressed",String(node.dataset[key]===value)));
+    this.direction.setAttribute("aria-checked",String(settings.sortDirection === "desc"));
+  }
+}
+class SavedFilterSheet extends Sheet {
+  constructor(service,block,filter,collection,scan,selectedId=null) {
+    super(service,"选择筛选");Object.assign(this,{block,filter,collection,scan});this.selected=selectedId || collection?.id || (filter ? "current" : "none");
+  }
+  build() {
+    this.modalEl.classList.add("mn-saved-filter-sheet");
+    const group=el(this.body,"div","mn-saved-filters");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","已保存的筛选");
+    const entries=[{id:"none",name:"不筛选",filter:null},...(this.filter&&!this.collection?[{id:"current",name:"当前筛选",filter:this.filter}]:[]),...this.service.plugin.settings.collections];
+    for(const item of entries){
+      const row=action(group,item.name,()=>{this.selected=item.id;this.sync();},"mn-saved-filter-option","folder-search");row.dataset.filterId=item.id;row.setAttribute("role","radio");
+      if(item.filter)el(row,"small","mn-saved-filter-summary",this.service.filter.summary(item.filter));
+      const check=el(row,"span","mn-filter-choice-check");setIcon(check,"check");check.setAttribute("aria-hidden","true");
+    }
+    action(this.footer,"确认",()=>this.run(async()=>{
+      if(this.selected === "none"){
+        if(this.block.mobilePage?.kind === "folder")await this.service.plugin.openCards(this.block.folderPath,false,this.block.navigationLeaf);
+        else await this.service.openView("root",this.block.navigationLeaf);
+      }else if(this.selected === "current")await this.service.openFilter(this.filter,this.block.navigationLeaf);
+      else await this.service.openPage({kind:"collection",collectionId:this.selected},this.block.navigationLeaf);
+      this.close();
+    }),"mod-cta");
+    action(this.footer,"新建",()=>{this.close();new FilterSheet(this.service,this.block,{folder:this.block.mobilePage?.kind === "folder"?this.block.folderPath:""},null,this.scan,value=>new SavedFilterSheet(this.service,this.block,null,null,this.scan,value.id).open()).open();},"mn-secondary-action","plus");
+    this.sync();
+  }
+  sync(){this.body.querySelectorAll("[data-filter-id]").forEach(node=>node.setAttribute("aria-checked",String(node.dataset.filterId===this.selected)));}
 }
 class FilterSheet extends Sheet {
-  constructor(service, block, filter, collection = null, scan = null) {
+  constructor(service, block, filter, collection = null, scan = null, onSaved = null) {
     super(service, collection ? "编辑常用分类" : "筛选笔记"); this.block = block;
-    this.draft = service.filter.normalizeFilter(filter); this.collection = collection; this.scan = scan;
+    this.draft = service.filter.normalizeFilter(filter); this.collection = collection; this.scan = scan; this.onSaved=onSaved;
   }
   async build() {
     const F = this.service.filter;
@@ -152,7 +192,7 @@ class FilterSheet extends Sheet {
     const value = {id: this.collection?.id || uuid(), name, filter: this.service.filter.normalizeFilter(this.draft)};
     const index = settings.collections.findIndex(c => c.id === value.id);
     if (index < 0) settings.collections.push(value); else settings.collections[index] = value;
-    await this.service.plugin.saveSettings(); this.service.plugin.scheduleViewRefresh(); this.close();
+    await this.service.plugin.saveSettings(); this.service.plugin.scheduleViewRefresh(); this.close(); this.onSaved?.(value);
   }
 }
 class MobileService {
@@ -344,29 +384,25 @@ class MobileService {
       if (pageInfo.kind === "recent") node = {...node,childFolders:[],directNotes:[...all.notes].sort((a,b) => b.stat.mtime-a.stat.mtime)};
       if (pageInfo.kind === "favorites") node = {...node,childFolders:all.folders.filter(f => plugin.settings.workbenchFolders.includes(f.absPath)),directNotes:all.notes.filter(f => plugin.settings.workbenchPinned.includes(f.path))};
       if (filter) node = {...node,childFolders:[],directNotes:all.notes.filter(f => this.filter.matches(f,this.app.metadataCache.getFileCache(f),filter))};
-      const pathbar = el(content,"div","mn-location-bar");
-      const parent = pageInfo.kind === "folder" ? block.folderPath.includes("/") ? block.folderPath.slice(0,block.folderPath.lastIndexOf("/")) : "root" : "directory";
-      action(pathbar,parent === "directory" ? "目录" : parent === "root" ? "所有文件" : parent.split("/").pop(),() => parent === "directory" ? plugin.openCards("",false,block.navigationLeaf) : parent === "root" ? this.openView("root",block.navigationLeaf) : plugin.openCards(parent,false,block.navigationLeaf),"mn-parent-button","chevron-left");
-      const title = collection?.name || ({root:"所有文件",recent:"最近",favorites:"收藏",filtered:"筛选结果"})[pageInfo.kind] || node.name;
-      const titleRow = el(content,"div","mn-result-heading"); const text = el(titleRow,"div"); el(text,"h2","mn-location-title",title); el(text,"small","mn-result-count",`${node.directNotes.length} 篇${node.childFolders.length ? " · " + node.childFolders.length + " 个文件夹" : ""}`);
-      if (!["recent","favorites"].includes(pageInfo.kind)) action(titleRow,"筛选"+(filter ? " · " + (filter.tags.length+(filter.status!==""?1:0)+filter.properties.length) : ""),() => new FilterSheet(this,block,filter || {folder:pageInfo.kind === "folder" ? block.folderPath : ""},collection,scan).open(),"mn-filter-button","filter");
-      action(titleRow,"…",() => new ActionSheet(this,"页面操作",[
-        ["新建笔记","file-plus",() => plugin.showCreation("note",pageInfo.kind === "folder" ? block.folderPath : null,block.navigationLeaf)],
-        ["新建文件夹","folder-plus",() => plugin.showCreation("folder",pageInfo.kind === "folder" ? block.folderPath : null,block.navigationLeaf)],
-        ["刷新","refresh-cw",() => {plugin.notePreviews.clear();return block.render();}]
-      ]).open(),"mn-result-more").setAttribute("aria-label","页面操作");
-      const tools = el(content,"div","mn-result-tools");
-      action(tools,pageInfo.kind === "recent" ? "修改时间 ↓" : ({name:"名称",modified:"修改时间",created:"创建时间"})[plugin.settings.sortBy]+(plugin.settings.sortDirection === "desc" ? " ↓" : " ↑"),() => new DisplaySheet(this).open());
-      action(tools,({horizontal:"图标",vertical:"列表",cards:"卡片"})[plugin.settings.folderLayout]+" ⌄",() => new DisplaySheet(this).open(),"mn-view-button");
-      if (filter) {
-        const active = el(content,"div","mn-active-filter"); action(active,this.filter.summary(filter),() => new FilterSheet(this,block,filter,collection,scan).open(),"mn-filter-summary");
-        action(active,"清除",() => pageInfo.kind === "collection" ? this.openFilter({},block.navigationLeaf) : this.openFilter({folder:filter.folder,includeSubfolders:filter.includeSubfolders},block.navigationLeaf),"mn-clear-filter");
+      const tools=el(content,"div","mn-compact-toolbar");
+      const stats=el(tools,"div","mn-compact-stats");
+      if(pageInfo.kind === "folder"){
+        const parent=block.folderPath.includes("/")?block.folderPath.slice(0,block.folderPath.lastIndexOf("/")):"root";
+        const back=action(stats,node.name,()=>parent === "root"?this.openView("root",block.navigationLeaf):plugin.openCards(parent,false,block.navigationLeaf),"mn-folder-location","chevron-left");back.setAttribute("aria-label","返回上级："+node.name);
+      }
+      el(stats,"small","mn-result-count",`${node.directNotes.length} 篇 · ${node.childFolders.length} 个文件夹`);
+      const controls=el(tools,"div","mn-compact-controls");
+      action(controls,({name:"名称",modified:"修改时间",created:"创建时间"})[plugin.settings.sortBy]+(plugin.settings.sortDirection === "desc"?" ↓":" ↑"),()=>plugin.setSort("modified",plugin.settings.sortDirection === "desc"?"asc":"desc"),"mn-sort-button");
+      action(controls,({horizontal:"图标",vertical:"列表",cards:"卡片"})[plugin.settings.folderLayout]+" ⌄",()=>new DisplaySheet(this).open(),"mn-view-button");
+      if(!["recent","favorites"].includes(pageInfo.kind)){
+        const button=action(controls,"筛选",()=>new SavedFilterSheet(this,block,filter,collection,scan).open(),"mn-filter-button","filter");
+        button.setAttribute("aria-label","筛选");button.setAttribute("aria-pressed",String(!!filter));button.title=collection?.name || (filter?this.filter.summary(filter):"选择已保存的筛选");
       }
       await plugin.prepareNotePreviews(node.directNotes);
       if (version !== block.renderVersion || plugin.cardsUnloaded) return;
       block.quickFilter = "all";
       const items = el(content,"div","mn-result-items");
-      block.renderItems(items,node,"",plugin.settings.folderLayout,pageInfo.kind === "recent");
+      block.renderItems(items,node,"",plugin.settings.folderLayout);
       if (filter?.folder && !(this.app.vault.getAbstractFileByPath(filter.folder) instanceof TFolder)) el(content,"p","mn-empty-hint","分类的文件夹范围已失效，请编辑筛选范围。");
     }
     if (version !== block.renderVersion) return;
