@@ -1,4 +1,4 @@
-# Mobile Navigator · 1.0.4 私密自用版
+# Mobile Navigator · 1.0.5 私密自用版
 
 手机优先的 Obsidian 笔记导航插件。基于项目包里的 Navigator Cards 固定快照改造，独立插件 ID：`mobile-navigator`。
 

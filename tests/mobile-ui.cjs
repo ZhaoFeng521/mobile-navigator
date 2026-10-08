@@ -148,7 +148,7 @@ exports.run=async (page,outDir)=>{
   cases.push('100 percent preserves native font; repeated scaling never compounds');
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone','emulate-mobile');plugin.settings.navigationTopChrome='hidden';plugin.settings.navigationBottomChrome='floating';plugin.settings.skin='soft';plugin.settings.folderIconStyle='flat';await plugin.openCards();});await settled();
-  await page.addStyleTag({content:':root{--background-primary:#fff;--background-secondary:#f6f6f7;--background-modifier-border:#e4e4e7;--text-normal:#24242a;--text-muted:#666;--interactive-accent:#8758e8}'});
+  await page.addStyleTag({content:':root{--background-primary:#fff;--background-secondary:#f6f6f7;--background-modifier-border:#e4e4e7;--text-normal:#24242a;--text-muted:#666;--interactive-accent:#8758e8;--text-on-accent:#fff}'});
   for(const style of ['framed','tiles','underline']) {
     await page.evaluate(async style=>{plugin.settings.navigationStyle=style;await plugin.openCards();},style);await settled();
     await page.locator('.mn-mobile-page').screenshot({path:path.join(outDir,'navigation-'+style+'.png')});
@@ -167,6 +167,30 @@ exports.run=async (page,outDir)=>{
   assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-top-hidden')),true);
   assert.equal(await page.evaluate(()=>document.body.classList.contains('mn-mobile-bottom-hidden')),false);
   cases.push('anchored quick settings and independent note/navigation mobile chrome');
+  // Reproduce native floating offsets and reserved reading spacing. Class-only
+  // checks cannot catch a header that paints over the navigation tabs.
+  const chromeGeometry=await page.evaluate(()=>{
+    const host=document.createElement('section');host.className='mn-mobile-content chrome-geometry';
+    host.style.setProperty('--mn-mobile-viewport-top','0px');
+    host.innerHTML='<div class="view-header">顶部操作</div><div class="view-content"><div class="markdown-preview-view"><h1>笔记正文</h1></div></div>';
+    const native=document.createElement('style');native.textContent='.chrome-geometry{position:relative;--view-top-spacing:80px;--view-top-spacing-markdown:80px;--view-header-top-offset:48px}.chrome-geometry .view-header{position:absolute;top:var(--view-header-top-offset);height:48px}.chrome-geometry .view-content{padding-top:var(--view-top-spacing)}.chrome-geometry .markdown-preview-view{padding-top:var(--view-top-spacing-markdown)}.chrome-geometry h1{margin:0}:root{--text-on-accent:#fff}';
+    document.head.append(native);document.body.append(host);
+    const rect=()=>{const h=host.querySelector('.view-header').getBoundingClientRect(),c=host.querySelector('.markdown-preview-view').getBoundingClientRect(),r=host.getBoundingClientRect();return {header:h.top-r.top,content:c.top-r.top,safe:parseFloat(getComputedStyle(host).paddingTop),readingPadding:getComputedStyle(host.querySelector('.markdown-preview-view')).paddingTop};};
+    const modes={};
+    for(const mode of ['fixed','floating','hidden']){plugin.settings.navigationTopChrome=mode;plugin.updateMobileChrome();modes[mode]=rect();}
+    host.style.setProperty('--mn-mobile-viewport-top','60px');modes.insetAlreadyReserved=rect();
+    native.remove();host.remove();plugin.settings.navigationTopChrome='hidden';plugin.updateMobileChrome();return modes;
+  });
+  assert.equal(chromeGeometry.fixed.header,chromeGeometry.floating.header,'fixed/floating header must share the same top boundary');
+  assert.equal(chromeGeometry.fixed.content,chromeGeometry.floating.content,'both modes reserve exactly one header row');
+  assert.equal(chromeGeometry.hidden.content,chromeGeometry.hidden.safe,'hidden header leaves only status-bar safe padding');
+  assert.equal(chromeGeometry.hidden.readingPadding,'0px','hidden header removes native reading top spacer');
+  assert.equal(chromeGeometry.insetAlreadyReserved.content,0,'do not reserve the status inset twice');
+  const selectedColors=await page.locator('.mn-main-tab[aria-current="page"]').evaluate(el=>({background:getComputedStyle(el).backgroundColor,text:getComputedStyle(el).color,accent:getComputedStyle(document.documentElement).getPropertyValue('--interactive-accent').trim()}));
+  assert.equal(selectedColors.background,'rgb(135, 88, 232)');
+  assert.equal(selectedColors.text,'rgb(255, 255, 255)');
+  cases.push('fixed/floating top geometry matches, hidden note top spacer removed, selected tab uses native accent');
+
   await page.evaluate(()=>{plugin.onunload();plugin.cleanups.forEach(cleanup=>cleanup());});
   assert.equal(await page.locator('.mn-main-nav').count(),0);
   assert.equal(await page.locator('.mn-preview-sized').count(),0);

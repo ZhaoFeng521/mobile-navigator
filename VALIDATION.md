@@ -41,3 +41,7 @@
 ## 1.0.4 · 2026-10-09
 
 浏览器交互检查新增：原生字号在 100% 不被覆盖；重复样式更新不会累乘缩放；快速设置定位；导航和笔记上下操作栏设置隔离；三种导航框架。手机真机的状态栏和浮动工具栏仍需安装后确认。
+
+## 1.0.5
+
+Native-offset reproduction verifies fixed/floating headers and reading content share the same starting positions; hiding the header removes native reading padding, without duplicating status-bar safe space. Mobile runtime suite passed.

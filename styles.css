@@ -1630,11 +1630,17 @@ body.mn-mobile-bottom-hidden .mn-mobile-navigation .markdown-preview-view { padd
 .mn-quick-setting-row select { max-width:150px; font-size:13px; }
 /* Reserve status-bar space independently of header visibility. */
 body.is-phone .mn-mobile-content { --mn-status-safe:max(env(safe-area-inset-top,0px),var(--mn-mobile-native-safe-top,0px),24px); padding-top:max(0px,calc(var(--mn-status-safe) - var(--mn-mobile-viewport-top,0px)))!important; }
-body.mn-mobile-top-hidden .mn-mobile-content { --view-header-height:0px; --header-height:0px; }
+body.mn-mobile-top-hidden .mn-mobile-content { --view-header-height:0px; --header-height:0px; --view-top-spacing:0px; --view-top-spacing-markdown:0px; --view-header-top-offset:0px; }
+body.mn-mobile-top-hidden .mn-mobile-content .view-content,body.mn-mobile-top-hidden .mn-mobile-content .markdown-preview-view { padding-top:0!important; }
 body.mn-mobile-top-hidden .mn-mobile-content>.view-header,body.mn-mobile-top-hidden .mn-mobile-content .view-header { display:none!important; }
-body.mn-mobile-top-fixed .mn-mobile-content { --view-header-position:relative; --view-top-spacing:0px; }
-body.mn-mobile-top-fixed .mn-mobile-content .view-header { position:relative!important; inset:auto!important; display:flex!important; transform:none!important; opacity:1!important; flex:none!important; margin:0!important; min-height:48px; }
-body.mn-mobile-top-floating .mn-mobile-content .view-content { padding-top:48px!important; }
+/* Both modes begin at the same safe-area boundary. Floating overlays the
+   leaf, while fixed occupies a row; native offsets must not be added again. */
+body:is(.mn-mobile-top-fixed,.mn-mobile-top-floating) .mn-mobile-content { position:relative; --mn-topbar-height:48px; --view-header-height:var(--mn-topbar-height); --view-header-top-offset:0px; --view-top-spacing:0px; --view-top-spacing-markdown:0px; }
+body:is(.mn-mobile-top-fixed,.mn-mobile-top-floating) .mn-mobile-content .view-header { display:flex!important; height:var(--mn-topbar-height)!important; min-height:var(--mn-topbar-height)!important; padding-top:0!important; padding-bottom:0!important; transform:none!important; opacity:1!important; visibility:visible!important; flex:none!important; margin:0!important; }
+body.mn-mobile-top-fixed .mn-mobile-content .view-header { position:relative!important; inset:auto!important; }
+body.mn-mobile-top-fixed .mn-mobile-content .view-content { padding-top:0!important; }
+body.mn-mobile-top-floating .mn-mobile-content .view-header { position:absolute!important; top:max(0px,calc(var(--mn-status-safe) - var(--mn-mobile-viewport-top,0px)))!important; bottom:auto!important; left:0!important; right:0!important; width:100%!important; z-index:30; }
+body.mn-mobile-top-floating .mn-mobile-content .view-content { padding-top:var(--mn-topbar-height)!important; }
 body.mn-mobile-bottom-fixed .mobile-navbar { position:fixed!important; bottom:env(safe-area-inset-bottom,0px)!important; left:0!important; right:0!important; width:100%!important; max-width:none!important; margin:0!important; }
 body.mn-mobile-bottom-fixed .mn-mobile-content .view-content { padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))!important; }
 /* Header options share native colors; only the grouping changes. */
@@ -1652,5 +1658,5 @@ body.mn-mobile-bottom-fixed .mn-mobile-content .view-content { padding-bottom:ca
 
 body.is-phone[data-mn-os="ios"] .mn-mobile-content { --mn-status-safe:max(env(safe-area-inset-top,0px),var(--mn-mobile-native-safe-top,0px),44px); }
 
-.mn-main-nav .mn-main-tab[aria-current="page"] { font-weight:700!important; color:var(--text-normal)!important; }
+.mn-main-nav .mn-main-tab[aria-current="page"] { font-weight:700!important; background:var(--interactive-accent)!important; color:var(--text-on-accent)!important; }
 .mn-quick-settings .mn-quick-setting-row select { min-height:32px!important; height:32px!important; padding:4px 8px!important; font-size:13px!important; border-radius:6px!important; }
