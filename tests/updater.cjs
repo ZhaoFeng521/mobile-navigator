@@ -1,0 +1,87 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { webcrypto } = require('node:crypto');
+const loaded = { exports: {} };
+new Function('require', 'module', fs.readFileSync(path.join(__dirname, '../updater.js'), 'utf8'))(() => ({}), loaded);
+const { GithubUpdater, compareVersions, repositoryName } = loaded.exports;
+const repository = 'example/mobile-navigator';
+const root = '.obsidian/plugins/mobile-navigator';
+const online = { id: 'mobile-navigator', name: '笔记浏览器', author: 'Tester', version: '1.2.2', minAppVersion: '1.4.0', description: 'Fixture', isDesktopOnly: false };
+const source = 'module.exports = { default: class UpdatedPlugin {} };';
+function fixture() {
+  const files = new Map([[`${root}/main.js`, 'old script'], [`${root}/manifest.json`, JSON.stringify({ ...online, version: '1.2.1' })], [`${root}/styles.css`, 'old styles'], [`${root}/data.json`, 'user settings'], ['我的笔记.md', '正文']]);
+  const folders = new Set([root]), writes = [], calls = [];
+  const assets = ['manifest.json', 'main.js', 'styles.css'].map(name => ({ name, state: 'uploaded', size: 100, browser_download_url: `https://github.com/${repository}/releases/download/1.2.2/${name}` }));
+  const release = { tag_name: '1.2.2', body: '# 新功能\n- 手机检查更新', assets };
+  const contents = { 'main.js': source, 'manifest.json': JSON.stringify(online), 'styles.css': '.fixture {}' };
+  const adapter = { exists: async p => files.has(p) || folders.has(p), mkdir: async p => folders.add(p), read: async p => files.get(p), write: async (p, text) => { writes.push(p); files.set(p,text); }, remove: async p => files.delete(p) };
+  const plugin = { manifest: { ...online, version:'1.2.1', dir:root }, settings: { updateRepository:repository }, app: { isMobile:true, vault: {configDir:'.obsidian', adapter} }, workQueue:Promise.resolve(), settingsSaveQueue:Promise.resolve() };
+  const request = async options => {
+    calls.push(options.url);
+    const text = options.url.endsWith('/latest') ? JSON.stringify(release) : contents[options.url.split('/').pop()];
+    return {status:200,text,json:options.url.endsWith('/latest') ? release : undefined,arrayBuffer:new TextEncoder().encode(text).buffer};
+  };
+  const updater = new GithubUpdater(plugin,request,()=>true);
+  return {plugin,updater,files,writes,calls,release,contents,adapter,assets};
+}
+function activationFixture() {
+ const f=fixture();const request=f.updater.request;f.headers=[];
+ for(const [i,asset]of f.assets.entries())asset.url=`https://api.github.com/repos/${repository}/releases/assets/${i+1}`;
+ f.updater.request=async options=>{f.headers.push(options.headers);const asset=f.assets.find(a=>a.url===options.url);return request({...options,url:asset?asset.browser_download_url:options.url});};
+ return f;
+}
+(async()=>{
+ assert.ok(compareVersions('1.10.0','1.9.9')>0);assert.equal(compareVersions('v1.2.1','1.2.1'),0);assert.throws(()=>compareVersions('1.2','1.0.0'));
+ assert.equal(repositoryName('https://github.com/example/mobile-navigator.git'),repository);assert.throws(()=>repositoryName('https://evil.test/owner/name'));
+ let f=fixture(), candidate=await f.updater.check();
+ assert.ok(candidate.newer);assert.equal(candidate.notes,f.release.body);assert.equal(f.writes.length,0,'checking must not write any files');
+ const installed=await f.updater.install(candidate);assert.ok(installed.restartRequired);assert.equal(f.files.get(`${root}/main.js`),source);assert.equal(f.files.get(`${root}/data.json`),'user settings');assert.equal(f.files.get('我的笔记.md'),'正文');assert.equal(f.files.get(`${installed.backup}/main.js`),'old script');
+ const installation=JSON.parse(f.files.get(`${root}/manifest.json`));assert.ok(installation.updatedAt>0);
+ assert.equal(await f.updater.installedAt(),null,'a timestamp for a different loaded version is not displayed');
+ f.plugin.manifest.version=installation.version;assert.equal(await f.updater.installedAt(),installation.updatedAt);
+ f=fixture();f.release.tag_name='1.2.1';candidate=await f.updater.check();assert.ok(!candidate.newer);assert.equal(f.calls.length,1,'no newer version only needs one API request');
+ f=fixture();candidate=await f.updater.check();const originalWrite=f.adapter.write;let failed=false;
+ f.adapter.write=async(p,text)=>{if(p===`${root}/styles.css`&&!failed){failed=true;f.files.set(p,'partial write');throw new Error('模拟磁盘写入失败');}return originalWrite(p,text);};
+ await assert.rejects(f.updater.install(candidate),/已恢复原版本/);assert.equal(f.files.get(`${root}/main.js`),'old script');assert.equal(f.files.get(`${root}/styles.css`),'old styles');assert.equal(JSON.parse(f.files.get(`${root}/manifest.json`)).version,'1.2.1');
+ f=fixture();candidate=await f.updater.check();f.adapter.write=async()=>{throw new Error('备份失败');};await assert.rejects(f.updater.install(candidate),/备份失败/);assert.equal(f.files.get(`${root}/main.js`),'old script');
+ f=fixture();f.files.set(`${root}/.update-auth.json`,JSON.stringify({repository,token:'fixture-secret'}));for(const [index,asset]of f.assets.entries())asset.url=`https://api.github.com/repos/${repository}/releases/assets/${index+1}`;
+ const publicRequest=f.updater.request;const seenHeaders=[];f.updater.request=async options=>{seenHeaders.push(options.headers);const asset=f.assets.find(asset=>asset.url===options.url);return publicRequest({...options,url:asset?asset.browser_download_url:options.url});};candidate=await f.updater.check();await f.updater.install(candidate);assert.ok(seenHeaders.every(headers=>headers.Authorization==='Bearer fixture-secret'));assert.ok(f.calls.length>0);assert.equal(JSON.parse(f.files.get(`${root}/.update-auth.json`)).token,'fixture-secret');
+ const before=seenHeaders.length;await f.updater.download('https://api.github.com/repos/another/repository/releases/latest',true);assert.equal(seenHeaders.at(-1).Authorization,undefined,'credentials must not reach another repository');
+ f=fixture();f.assets.find(a=>a.name==='main.js').browser_download_url='https://evil.test/main.js';assert.ok((await f.updater.check()).blocked.includes('所选'));
+ f=fixture();f.contents['manifest.json']=JSON.stringify({...online,id:'other-plugin'});assert.ok((await f.updater.check()).blocked.includes('ID'));
+ f=fixture();f.contents['manifest.json']=JSON.stringify({...online,version:'1.2.3'});assert.ok((await f.updater.check()).blocked.includes('版本不一致'));
+ f=fixture();f.contents['manifest.json']=JSON.stringify({...online,isDesktopOnly:true});assert.ok((await f.updater.check()).blocked.includes('手机'));
+ f=fixture();f.updater.compatible=()=>false;assert.ok((await f.updater.check()).blocked.includes('Obsidian'));
+ f=fixture();f.updater.request=async()=>({status:404,text:''});await assert.rejects(f.updater.check(),/读取权限/);
+ f=fixture();f.updater.request=async()=>({status:403,text:''});await assert.rejects(f.updater.check(),/请求受限/);
+ f=fixture();candidate=await f.updater.check();f.contents['main.js']='invalid !!!!';await assert.rejects(f.updater.install(candidate));assert.equal(f.writes.length,0,'invalid code must fail before backup/writes');
+ f=fixture();candidate=await f.updater.check();f.plugin.settings.updateRepository='other/project';await assert.rejects(f.updater.install(candidate),/来源已改变/);assert.equal(f.writes.length,0);
+ f=fixture();candidate=await f.updater.check();let loads=0;
+ f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{loads++;const manifest=JSON.parse(f.files.get(`${root}/manifest.json`));if(manifest.version==='1.2.2')throw new Error('新版加载失败');f.plugin.app.plugins.plugins['mobile-navigator']={manifest};}};
+ await assert.rejects(f.updater.install(candidate),/已恢复原版本/);assert.equal(loads,2);assert.equal(f.plugin.app.plugins.plugins['mobile-navigator'].manifest.version,'1.2.1');
+ f=fixture();candidate=await f.updater.check();f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{f.plugin.app.plugins.plugins['mobile-navigator']={manifest:JSON.parse(f.files.get(`${root}/manifest.json`))};}};
+ assert.equal((await f.updater.install(candidate)).restartRequired,false);
+ f=fixture();const bytes=new TextEncoder().encode(f.contents['main.js']).buffer;const hash=await webcrypto.subtle.digest('SHA-256',bytes);f.assets.find(a=>a.name==='main.js').digest='sha256:'+Buffer.from(hash).toString('hex');candidate=await f.updater.check();await f.updater.install(candidate);
+ f=fixture();f.assets.find(a=>a.name==='main.js').digest='sha256:'+'0'.repeat(64);candidate=await f.updater.check();await assert.rejects(f.updater.install(candidate),/校验失败/);assert.equal(f.writes.length,0);
+ f=fixture();assert.equal(await f.updater.credential(),null);await f.updater.saveCredential(repository,'fixture-read-only-token');assert.equal(await f.updater.authenticationReady(repository),true);assert.equal((await f.updater.credential()).token,'fixture-read-only-token');
+ await f.updater.saveCredential(repository,'fixture-rotated-token');assert.equal((await f.updater.credential()).token,'fixture-rotated-token','saving clears the credential cache');assert.equal(f.files.get(`${root}/data.json`),'user settings');
+ const credentialWrites=f.writes.length;await assert.rejects(f.updater.saveCredential(repository,'bad token'),/有效/);assert.equal(f.writes.length,credentialWrites,'invalid token must not change local credentials');
+ f=activationFixture();const active=await f.updater.activate(repository,'fixture-verified-key');const activated=JSON.parse(f.files.get(`${root}/.update-auth.json`));
+ assert.equal(active.activatedAt,activated.activatedAt);assert.ok(activated.activatedAt>0);assert.equal(f.writes.length,1,'activation writes only verified credential metadata');assert.equal(f.calls.length,2,'activation checks latest release and actual manifest');assert.ok(f.headers.every(h=>h.Authorization==='Bearer fixture-verified-key'));
+ assert.equal(f.files.get(`${root}/main.js`),'old script');assert.equal(f.files.get(`${root}/data.json`),'user settings');
+ const originalCredential=f.files.get(`${root}/.update-auth.json`);f.updater.request=async()=>({status:401,text:''});await assert.rejects(f.updater.activate(repository,'fixture-wrong-key'),/认证/);assert.equal(f.files.get(`${root}/.update-auth.json`),originalCredential,'failed replacement preserves original timestamp/key');assert.equal(f.updater.checking,false);
+ f=activationFixture();f.contents['manifest.json']=JSON.stringify({...online,id:'wrong-plugin'});await assert.rejects(f.updater.activate(repository,'fixture-key'),/ID/);assert.equal(f.writes.length,0);
+ f=activationFixture();f.assets[0].digest='sha256:'+'0'.repeat(64);await assert.rejects(f.updater.activate(repository,'fixture-key'),/校验失败/);assert.equal(f.writes.length,0);
+ f=activationFixture();f.plugin.manifest.version=online.version;await f.updater.saveCredential(repository,'fixture-legacy-key');assert.equal((await f.updater.credential()).activatedAt,null);
+ await f.updater.activate(repository,'');assert.ok((await f.updater.credential()).activatedAt>0,'legacy key is verified and dated on explicit activation');assert.equal(f.calls.length,2,'same-version activation still validates manifest');
+ f=activationFixture();f.updater.checking=true;await assert.rejects(f.updater.activate(repository,'fixture-key'),/稍候/);assert.equal(f.calls.length,0);assert.equal(f.writes.length,0);
+ // Explicit version selection can reinstall or downgrade, with the same validation and backups.
+ f=fixture();const original=f.updater.request;f.updater.request=options=>original({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});
+ f.plugin.manifest.version='1.2.3';candidate=await f.updater.check('1.2.2');assert.equal(candidate.selected,true);assert.equal(candidate.downgrade,true);assert.equal(candidate.newer,false);
+ const downgraded=await f.updater.install(candidate);assert.equal(downgraded.version,'1.2.2');const branded=JSON.parse(f.files.get(`${root}/manifest.json`));assert.equal(branded.name,f.plugin.manifest.name);assert.equal(branded.author,f.plugin.manifest.author);assert.equal(f.files.get(`${root}/data.json`),'user settings');
+ f=fixture();const sameRequest=f.updater.request;f.updater.request=options=>sameRequest({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});f.plugin.manifest.version='1.2.2';candidate=await f.updater.check('1.2.2');assert.equal(candidate.installable,true);assert.equal(candidate.downgrade,false);await f.updater.install(candidate);
+ f=fixture();const mismatchRequest=f.updater.request;f.updater.request=options=>mismatchRequest({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});await assert.rejects(f.updater.check('1.2.0'),/所选版本/);assert.equal(f.writes.length,0);
+ f=fixture();const releaseList=[{...f.release,tag_name:'v1.2.2'},{...f.release,tag_name:'1.2.1'},{...f.release,tag_name:'1.2.0',draft:true},{...f.release,tag_name:'1.3.0',prerelease:true},{...f.release,tag_name:'invalid'},{...f.release,tag_name:'1.1.9',assets:[]}];f.updater.request=async options=>({status:200,text:JSON.stringify(releaseList),json:releaseList});assert.deepEqual(await f.updater.listVersions(),[{version:'1.2.2',tag:'v1.2.2'},{version:'1.2.1',tag:'1.2.1'}]);assert.equal(f.writes.length,0);
+ console.log(JSON.stringify({passed:true,cases:['explicit downgrade/reinstall with backups and current branding','version list filters incomplete/draft/prerelease releases','selected tag mismatch rejected','semantic version comparison','check is read-only and displays release body','mobile-compatible install and backup','settings and notes untouched','partial write rollback','backup failure blocks replacement','cross-repository assets blocked','plugin ID and version checks','mobile and app compatibility checks','404 and rate-limit errors','invalid bundle rejected before writes','source change requires recheck','load failure restores and reloads original','hot reload success','SHA-256 integrity verification','separate credential storage and token replacement','verified activation timestamps and private key routing','invalid key/manifest/hash cannot activate','failed activation preserves old credentials','explicit legacy-key migration','same-version activation verifies manifest']}));
+})().catch(error=>{console.error(error);process.exitCode=1;});

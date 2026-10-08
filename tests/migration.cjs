@@ -1,0 +1,11 @@
+const assert = require("node:assert/strict");
+const {migrateSettings,legacyPage} = require("../migration-service.js");
+const old = {favorites:["工作","工作/a.md"],collections:[{id:"a",name:"常用",filter:{tags:["项目"],properties:[{key:"done",op:"isset"},{key:"empty",op:"missing"}]}}],startupPage:"collection:a",lastPage:{tab:"directory",kind:"folder",folder:"工作"},openOnDesktop:false,textSize:120,updateRepository:"wrong/source",token:"should-not-copy"};
+const result = migrateSettings(old,path=>path==="工作");
+assert.deepEqual(result.workbenchFolders,["工作"]); assert.deepEqual(result.workbenchPinned,["工作/a.md"]);
+assert.equal(result.collections[0].filter.properties[0].op,"set");assert.equal(result.collections[0].filter.properties[1].op,"unset");
+assert.equal(result.startPage,"collection:a");assert.equal(result.openOnDesktop,false);assert.equal(result.textSize,120);assert.equal(result.token,undefined);assert.equal(result.updateRepository,undefined);
+assert.deepEqual(result.lastMobileEntry,{kind:"folder",folder:"工作"});assert.deepEqual(legacyPage({tab:"recent"}),{kind:"recent"});assert.deepEqual(legacyPage({kind:"all"}),{kind:"root"});
+assert.equal(migrateSettings({settings:result},()=>false),null);assert.equal(migrateSettings({},()=>false),null);
+assert.equal(old.collections[0].filter.properties[0].op,"isset");
+console.log("PASS: known 1.0.0 settings migration, favorites, filters, startup, legacy view identity and credential exclusion.");

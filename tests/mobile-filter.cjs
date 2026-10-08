@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const F = require("../filter-service.js");
+const file = {path:"工作/项目/笔记.md",extension:"md"};
+const cache = {frontmatter:{tags:["项目/工作"],status:"进行中",priority:0,done:false,team:["甲","乙"],empty:null},tags:[{tag:"#项目/工作"},{tag:"#研究"}]};
+assert.equal(F.matches(file,cache,{tags:["#项目"],folder:"工作"}),true);
+assert.equal(F.matches(file,cache,{tags:["项目外"]}),false);
+assert.equal(F.matches({...file,path:"工作副本/笔记.md"},cache,{folder:"工作"}),false);
+assert.equal(F.matches(file,cache,{folder:"工作",includeSubfolders:false}),false);
+assert.equal(F.matches(file,cache,{tags:["项目","不存在"],match:"all"}),false);
+assert.equal(F.matches(file,cache,{tags:["项目","不存在"],match:"any",status:"进行中"}),true);
+assert.equal(F.matches(file,cache,{tags:["项目"],status:"完成"}),false);
+for (const key of ["priority","done"]) {
+  assert.equal(F.propertyMatches(cache.frontmatter[key],"set"),true);
+  assert.equal(F.propertyMatches(cache.frontmatter[key],"unset"),false);
+}
+for (const value of [undefined,null,"",[]]) assert.equal(F.propertyMatches(value,"unset"),true);
+assert.equal(F.propertyMatches(0,"equals","0"),false);
+assert.equal(F.propertyMatches(0,"equals",0),true);
+assert.equal(F.propertyMatches(["甲","乙"],"contains","甲"),true);
+assert.equal(F.propertyMatches("项目甲","equals","甲"),false);
+assert.equal(F.propertyMatches("项目甲","contains","甲"),true);
+assert.equal(F.matches({...file,extension:"pdf"},cache,{tags:["项目"]}),false);
+assert.equal(F.matches({...file,extension:"pdf"},cache,{}),true);
+assert.equal(F.matches(file,cache,{folder:"../工作"}),false);
+assert.equal(F.matches(file,cache,{properties:[{key:"done",op:"equals",value:false},{key:"priority",op:"equals",value:0}]}),true);
+assert.equal(F.typedValue("false",[false]),false);
+assert.equal(F.typedValue("0",[0]),0);
+assert.equal(F.typedValue('"0"',[0,"0"]),"0");
+const c=F.candidates([file],{getFileCache:()=>cache});
+assert.deepEqual([...c.properties.get("done").values()],[false]);
+assert.deepEqual(F.tagsFor(cache),["项目/工作","研究"]);
+assert.match(F.summary({properties:[{key:"done",op:"equals",value:false}]}),/false/);
+console.log("PASS: tag hierarchy, AND/ANY, path boundaries, typed values, empty values, list matching, non-MD visibility and candidates.");
