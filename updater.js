@@ -1,6 +1,6 @@
 "use strict";
 const { requestUrl, requireApiVersion } = require("obsidian");
-const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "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" });
+const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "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" });
 const FILES = ["main.js", "styles.css", "manifest.json"];
 const VERSION = /^(?:v)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 function versionParts(value) {
@@ -92,7 +92,11 @@ class GithubUpdater {
       try {
         const data = JSON.parse(await adapter.read(path));
         if (typeof data.token !== "string" || !data.token.trim()) return this.builtInCredential();
-        return { repository: repositoryName(data.repository), token: data.token.trim(), activatedAt: Number.isFinite(data.activatedAt) && data.activatedAt > 0 ? data.activatedAt : null };
+        const savedRepository = repositoryName(data.repository);
+        // Old installations retain credentials for navigator-cards. They must
+        // not suppress the built-in credential for the selected repository.
+        if (savedRepository.toLowerCase() !== repositoryName(this.plugin.settings.updateRepository).toLowerCase()) return this.builtInCredential();
+        return { repository: savedRepository, token: data.token.trim(), activatedAt: Number.isFinite(data.activatedAt) && data.activatedAt > 0 ? data.activatedAt : null };
       } catch { throw new Error("本地更新认证配置无效，请在插件更新设置中重新保存令牌"); }
     })();
     return this.credentialPromise;
@@ -122,7 +126,7 @@ class GithubUpdater {
         if (url.toLowerCase().startsWith(prefix)) { headers.Authorization = `Bearer ${credential.token}`; headers["X-GitHub-Api-Version"] = "2022-11-28"; }
       }
       const result = await Promise.race([this.request({ url, headers, throw: false }), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("连接 GitHub 超时，请稍后重试")), 20000); })]);
-      if (result.status === 404) throw new Error("暂无可用的正式 Release 或安装文件；本地测试版发布到 GitHub 后即可更新。也请检查仓库地址和读取权限。");
+      if (result.status === 404) throw new Error("GitHub 返回 404：更新仓库、Release 或安装文件不存在，或当前密钥无读取权限。请核对仓库地址和密钥；私密仓库无权限时也会返回 404。");
       if (result.status === 401) throw new Error("GitHub 认证已失效，请在插件更新设置中更换令牌");
       if ([403, 429].includes(result.status)) {
         const headers = Object.fromEntries(Object.entries(result.headers || {}).map(([key,value]) => [key.toLowerCase(),String(value)]));

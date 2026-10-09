@@ -544,6 +544,22 @@ class CreateItemModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+class DisplayOptionsModal extends Modal {
+  constructor(plugin){super(plugin.app);this.plugin=plugin;this.draft={folderLayout:plugin.settings.folderLayout,iconSize:plugin.settings.iconSize,cardSize:plugin.settings.cardSize,sortBy:plugin.settings.sortBy,sortDirection:plugin.settings.sortDirection};sheet(this);}
+  onOpen(){
+    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label","显示方式");this.titleEl.textContent="显示方式";
+    const group=(label,choices,key,icons=false)=>{const wrap=element(this.contentEl,"div","nc-display-group");if(!icons)element(wrap,"span","nc-display-caption",label);const options=element(wrap,"div",icons?"nc-display-tiles":"nc-display-segments");options.setAttribute("role","group");options.setAttribute("aria-label",label);const field=()=>typeof key==="function"?key():key;const update=()=>{for(const b of options.children)b.setAttribute("aria-pressed",String(this.draft[field()]===b.dataset.value));};for(const [id,text,icon]of choices){const b=button(options,text,icons?icon:null,()=>{this.draft[field()]=id;update();if(field()==="folderLayout")this.updateSize();});b.dataset.value=id;}update();return options;};
+    group("布局",[["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]],"folderLayout",true);
+    this.sizeOptions=group("项目大小",[["small","小"],["medium","中"],["large","大"]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");
+    group("排序",[["modified","修改时间"],["name","名称"],["created","创建时间"]],"sortBy");
+    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","","倒序 / 新到旧");this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label","倒序 / 新到旧");this.descending.checked=this.draft.sortDirection==="desc";
+    this.errorEl=element(this.contentEl,"p","nc-create-error");this.errorEl.setAttribute("role","alert");
+    const done=button(this.contentEl,"完成",null,async()=>{done.disabled=true;try{this.draft.sortDirection=this.descending.checked?"desc":"asc";Object.assign(this.plugin.settings,this.draft);await this.plugin.saveSettings();this.plugin.scheduleViewRefresh();this.close();}catch(e){this.errorEl.textContent=e.message;}finally{done.disabled=false;}},"nc-display-done mod-cta");this.updateSize();
+  }
+  updateSize(){const key=this.draft.folderLayout==="cards"?"cardSize":"iconSize";for(const b of this.sizeOptions.children)b.setAttribute("aria-pressed",String(b.dataset.value===this.draft[key]));}
+  onClose(){this.contentEl.empty();}
+}
+
 function enhance(BasePlugin, core) {
   class UpdateAccessPanel {
     constructor(plugin, container, statusSlot) { this.plugin = plugin; this.container = container; this.statusSlot = statusSlot; }
@@ -853,10 +869,6 @@ function enhance(BasePlugin, core) {
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
       });
       new Setting(display).setName("显示文件和文件夹操作按钮").setDesc("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。").addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
-      new Setting(display).setName("手机导航页工具栏").setDesc("手机可始终隐藏、使用原生上下固定栏或跟随 Obsidian 浮动。平板保留原生顶部栏、标签页和侧栏入口；仅影响导航页的阅读模式。").addDropdown(d => {
-        for (const [mode, label] of MOBILE_CHROME_MODES) d.addOption(mode, label);
-        d.setValue(this.plugin.settings.mobileChrome).onChange(value => this.plugin.setMobileChrome(value));
-      });
       new Setting(display).setName("图标视图大小").setDesc("手机小／中／大分别每行显示 4／3／2 个项目，也可在导航页的“显示”菜单调整；列表视图不受影响。").addDropdown(d => {
         for (const [size, label] of ICON_SIZES) d.addOption(size, label);
         d.setValue(this.plugin.settings.iconSize).onChange(value => this.plugin.setIconSize(value));
@@ -1082,15 +1094,7 @@ function enhance(BasePlugin, core) {
     bindBottomNav(page) {
       const preview=this.previewEl, doc=page.ownerDocument, win=doc.defaultView;
       if (!preview) return;
-      const nav=element(page,"nav","nc-top-navigation");
-      page.insertBefore(nav,page.firstChild);nav.setAttribute("aria-label","主要导航");applyAppearance(nav,this.plugin.settings);
-      const leaf=this.plugin.leafForElement(this.contentEl), service=this.plugin.workbench;
-      const current=this.navigationView==="favorites"?"favorites":this.navigationView||this.folderPath?"notes":"home";
-      for(const [id,label,icon] of [["home","首页","home"],["notes","笔记","notebook-pen"],["favorites","收藏","star"]]) {
-        const item=button(nav,label,icon,()=>id==="home"?this.goTo(""):service.openView(id,leaf),"nc-top-navigation-item");
-        if(id===current)item.setAttribute("aria-current","page");
-      }
-      if(!this.navigationView && !this.folderPath){const settings=page.querySelector(".nc-home-settings");if(settings){nav.append(settings);nav.classList.add("nc-home-navigation");}}
+      const leaf=this.plugin.leafForElement(this.contentEl);
       // Mount outside Markdown's transformed/scrolling ancestors. The native
       // navbar rectangle is the anchor, including its floating translation.
       const create=button(doc.body,"新建笔记","plus",()=>this.plugin.showCreation("note",this.folderPath,leaf),"nc-note-fab");
@@ -1102,12 +1106,18 @@ function enhance(BasePlugin, core) {
         create.hidden=!preview.isConnected||r.width===0||r.height===0||win.getComputedStyle(preview).display==="none"||this.app.workspace.activeLeaf!==leaf;
         if(create.hidden)return;
         const height=win.innerHeight, width=win.innerWidth;
+        // Reserve space within plugin content only; never style native chrome.
+        const nativeHeader=leaf.view.containerEl?.querySelector('.view-header');
+        const h=nativeHeader?.getBoundingClientRect();
+        const gap=h&&h.width>0&&h.height>0&&win.getComputedStyle(nativeHeader).display!=='none'?Math.max(0,h.bottom-r.top):0;
+        const topGap=`${Math.min(gap,160)}px`;if(page.style.getPropertyValue("--nc-native-header-gap")!==topGap)page.style.setProperty("--nc-native-header-gap",topGap);
         const bar=[...doc.querySelectorAll(".mobile-navbar")].find(el=>{const b=el.getBoundingClientRect(),c=win.getComputedStyle(el);return b.width>0&&b.height>0&&b.top<height&&b.bottom>0&&c.display!=="none"&&c.visibility!=="hidden"&&Number(c.opacity)>0;});
         const observedBar=bar||doc.querySelector(".mobile-navbar");
         if(observedBar!==trackedBar) {
           if(trackedBar)resize?.unobserve(trackedBar);
           changes.disconnect();changes.observe(doc.body,{attributes:true,attributeFilter:["class","style"]});
           if(observedBar){resize?.observe(observedBar);changes.observe(observedBar,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});}
+          if(nativeHeader)changes.observe(nativeHeader,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});
           trackedBar=observedBar;
         }
         const rect=bar?.getBoundingClientRect();
@@ -1118,10 +1128,11 @@ function enhance(BasePlugin, core) {
       const track=()=>{until=win.performance.now()+600;if(frame===null)frame=win.requestAnimationFrame(tick);};
       const resize=win.ResizeObserver?new win.ResizeObserver(track):null;resize?.observe(preview);
       const changes=new win.MutationObserver(track);changes.observe(doc.body,{attributes:true,attributeFilter:["class","style"]});
+      const nativeTop=leaf.view.containerEl?.querySelector(".view-header");if(nativeTop){changes.observe(nativeTop,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});resize?.observe(nativeTop);}
       doc.addEventListener("scroll",track,true);win.addEventListener("resize",track);win.visualViewport?.addEventListener("resize",track);
       const layout=this.app.workspace.on("layout-change",track),active=this.app.workspace.on("active-leaf-change",track);
       sync();track();
-      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);nav.remove();create.remove();this.bottomNavCleanup=null;};
+      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);create.remove();this.bottomNavCleanup=null;};
     }
     notifySizeChange() {
       const leaf = this.app.workspace.getLeavesOfType("markdown").find(leaf => leaf.view.containerEl?.contains(this.contentEl));
@@ -1317,8 +1328,8 @@ function enhance(BasePlugin, core) {
       const parts = this.folderPath.split("/").filter(Boolean);
       if (this.navigationView && !parts.length) {
         const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", "分类导航");
-        button(crumbs, "首页", null, () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
-        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
+        button(crumbs, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
+        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "所有文件", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
         return;
       }
       if (!parts.length) return;
@@ -1421,22 +1432,12 @@ function enhance(BasePlugin, core) {
       const top = element(header, "div", "nc-topbar");
       top.setAttribute("role", "toolbar"); top.setAttribute("aria-label", "导航工具栏");
       const heading = element(top, "div", "nc-home-heading");
-      if (isWorkbench) {
-        const dateLabel = element(heading, "p", "nc-wb-date nc-home-greeting");
-        const updateDate = () => {
-          const hour = new Date().getHours(), text = hour < 6 ? "晚上好" : hour < 9 ? "早上好" : hour < 12 ? "上午好" : hour < 18 ? "下午好" : "晚上好", icon = hour < 6 || hour >= 18 ? "moon-star" : hour < 9 ? "sunrise" : hour < 12 ? "sun" : "sun-medium";
-          if (dateLabel.dataset.greeting === text) return;
-          dateLabel.dataset.greeting = text; dateLabel.replaceChildren();
-          const mark = element(dateLabel, "span", "nc-greeting-icon"); setIcon(mark, icon);
-          element(dateLabel, "span", "nc-greeting-label", text);
-        };
-        updateDate(); const win=heading.ownerDocument.defaultView, timer=win.setInterval(updateDate,60000);
-        this.workbenchClockCleanup=()=>{win.clearInterval(timer);this.workbenchClockCleanup=null;};
-      } else if(page.dataset.ncHomeLayout !== "landscape") button(heading, "首页", "home", () => this.goTo(""), "nc-breadcrumb nc-home-button");
+      if (isWorkbench) element(heading,"h2","nc-compact-home-title","首页");
+      else button(heading, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb nc-home-button");
       const actions = element(top, "div", "nc-top-actions");
       const searchToggle = button(actions, "搜索", "search", () => toggleSearch(!this.searchOpen), "nc-icon-button nc-search-toggle");
       const currentView = VIEW_LAYOUTS.find(([id]) => id === this.plugin.settings.folderLayout);
-      const display = button(actions, "显示", currentView[2],
+      const display = button(actions, "排列", "layout-grid",
         event => this.plugin.showDisplayMenu(event.currentTarget), "nc-icon-button nc-display-button");
       display.querySelector(".nc-button-label").remove();
       display.setAttribute("aria-haspopup", "dialog");
@@ -1444,9 +1445,6 @@ function enhance(BasePlugin, core) {
         ? (this.plugin.settings.sortDirection === "asc" ? "A → Z" : "Z → A")
         : (this.plugin.settings.sortDirection === "desc" ? "新 → 旧" : "旧 → 新");
       display.title = `${currentView[1]} · ${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
-      button(actions, "新建文件夹", "folder-plus", () => this.plugin.showCreation("folder",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-folder-button");
-      button(actions, "新建笔记", "file-plus", () => this.plugin.showCreation("note",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-note-button");
-      if(this.navigationView === "filtered") button(actions,"编辑筛选","filter",()=>this.plugin.savedFilters.open(this,this.filterPage),"nc-icon-button nc-edit-filter");
       const settings = button(actions, "导航设置", "ellipsis", event => this.plugin.showSettingsMenu(event.currentTarget, this), "nc-icon-button nc-home-settings");
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
@@ -1479,8 +1477,9 @@ function enhance(BasePlugin, core) {
         choice.setAttribute("aria-pressed", String(this.quickFilter === value));
         return choice;
       });
-      if (isWorkbench) { searchToggle.hidden=true; display.hidden=true; for (const item of actions.querySelectorAll(".nc-create-folder-button,.nc-create-note-button")) item.hidden=true; }
+      if (isWorkbench) { display.hidden=true; }
       if (utilityView) { searchToggle.hidden=true; display.hidden=true; searchRow.hidden=true; for (const item of actions.querySelectorAll(".nc-create-folder-button,.nc-create-note-button")) item.hidden=true; }
+      const countLine=element(header,"div","nc-directory-count");
       const content = element(page, "div", "nc-browser-content");
       this.renderSelectionBar(page, content);
       const refresh = async () => {
@@ -1490,8 +1489,11 @@ function enhance(BasePlugin, core) {
         const dashboard = !this.navigationView && this.folderPath === "" && this.plugin.settings.workbenchEnabled && !this.homeBrowse && this.quickFilter === "all" && !query;
         let selected = this.filteredNode(scan, node, now);
         this.plugin.lastFilterScan=scan;
+        countLine.hidden=dashboard;
+        countLine.textContent=`${selected.directNotes.length} 篇 · ${selected.childFolders.length} 个文件夹`;
         if(this.navigationView === "folders")selected={...node,childFolders:node.childFolders.filter(f=>f.absPath!=="_Mobile Navigator"),directNotes:[]};
         if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error("筛选页面格式无效");selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
+        if(this.navigationView === "filtered")countLine.textContent=`${selected.directNotes.length} 篇`;
         if (this.plugin.settings.sortBy === "created") {
           await Promise.all(selected.childFolders.map(async folder => { folder.createdTime = await this.plugin.folderCreationTime(folder.absPath); }));
         }
@@ -1504,7 +1506,7 @@ function enhance(BasePlugin, core) {
         this.selectableItems.clear();
         this.homeWidgetsCleanup?.();
         content.replaceChildren();
-        quickBar.hidden = dashboard || this.navigationView === "filtered" || this.navigationView === "folders";
+        quickBar.hidden = true;
         if (utilityView) {
           quickBar.hidden = true;
           if(this.navigationView === "calendar") this.plugin.workbench.calendar.render(this,content,this.plugin.workbench.visible(scan).notes);
@@ -2667,21 +2669,10 @@ function enhance(BasePlugin, core) {
         this.folderCreatedTimes.clear(); this.notePreviews.clear();
         return block.render();
       });
+      if(block.navigationView === "filtered")menu.addItem("编辑筛选","filter",null,()=>this.savedFilters.open(block,block.filterPage));
+      menu.addItem("新建文件夹","folder-plus",null,()=>this.showCreation("folder",block.folderPath,block.navigationLeaf));
       menu.addItem(this.settings.initialized ? "更新导航页" : "生成导航页", "list-restart", null,
         () => this.settings.initialized ? this.rebuildAll() : this.initializeVault());
-      const profile = deviceProfile(this.app, menu.el.ownerDocument);
-      if (profile.mobile && !profile.tablet) {
-        menu.separator();
-        const label = element(menu.el, "div", "nc-popover-section-label", "手机工具栏");
-        label.id = "nc-mobile-chrome-label";
-        const options = element(menu.el, "div", "nc-mobile-chrome-options");
-        options.setAttribute("role", "group"); options.setAttribute("aria-labelledby", label.id);
-        for (const [mode, title] of MOBILE_CHROME_MODES) {
-          const option = button(options, title, null, () => menu.pick(() => this.setMobileChrome(mode)), "nc-popover-item");
-          option.setAttribute("aria-pressed", String(this.settings.mobileChrome === mode));
-          if (this.settings.mobileChrome === mode) setIcon(element(option, "span", "nc-popover-check"), "check");
-        }
-      }
       menu.separator();
       menu.addItem("打开插件设置", "settings", null, () => this.openPluginSettings());
       menu.show();
@@ -2691,44 +2682,7 @@ function enhance(BasePlugin, core) {
       const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.onClose=()=>tab.updateAccess?.dispose();modal.open();
     }
     showPluginUpdate() { new PluginUpdateModal(this).open(); }
-    showDisplayMenu(anchor) {
-      const menu = new CardsPopover(this, anchor, "显示选项");
-      for (const [layout, title, icon] of VIEW_LAYOUTS) {
-        menu.addItem(title, icon, this.settings.folderLayout === layout, () => this.setFolderLayout(layout));
-      }
-      menu.separator();
-      for (const [title, choices, current, change] of [
-        ["颜色风格", COLOR_STYLES, this.settings.colorStyle, value => this.setColorStyle(value)],
-        ["UI 风格", SKINS, this.settings.skin, value => this.setSkin(value)]
-      ]) {
-        const picker = element(menu.el, "label", "nc-skin-picker", title);
-        const select = element(picker, "select"); select.setAttribute("aria-label", title);
-        for (const [value, label] of choices) { const option = element(select, "option", "", label); option.value = value; }
-        select.value = current;
-        select.addEventListener("change", () => menu.pick(() => change(select.value)));
-      }
-      menu.separator();
-      if (["horizontal", "cards"].includes(this.settings.folderLayout)) {
-        const cardView = this.settings.folderLayout === "cards";
-        const sizes = element(menu.el, "div", "nc-size-options");
-        sizes.setAttribute("role", "group"); sizes.setAttribute("aria-label", cardView ? "卡片大小" : "图标大小");
-        for (const [size, title] of ICON_SIZES) {
-          const option = button(sizes, title, null, () => menu.pick(() => cardView ? this.setCardSize(size) : this.setIconSize(size)), "nc-size-option");
-          option.setAttribute("aria-pressed", String((cardView ? this.settings.cardSize : this.settings.iconSize) === size));
-        }
-        menu.separator();
-      }
-      for (const [sortBy, icon] of [["modified", "clock"], ["created", "calendar"], ["name", "a-arrow-down"]]) {
-        menu.addItem(SORT_LABELS[sortBy], icon, this.settings.sortBy === sortBy, () => this.setSort(sortBy));
-      }
-      menu.separator();
-      const defaultDirection = this.settings.sortBy === "name" ? "asc" : "desc";
-      menu.addItem("反向排序", "arrow-up-down", this.settings.sortDirection !== defaultDirection,
-        () => this.setSort(this.settings.sortBy, this.settings.sortDirection === "asc" ? "desc" : "asc"));
-      menu.separator();
-      menu.colors(this.settings.colorFilter, true, color => this.setColorFilter(color));
-      menu.show();
-    }
+    showDisplayMenu(anchor) { new DisplayOptionsModal(this).open(); }
     async setFolderLayout(layout) {
       if (!VIEW_LAYOUTS.some(([id]) => id === layout)) return;
       this.settings.folderLayout = layout;
@@ -2791,34 +2745,11 @@ function enhance(BasePlugin, core) {
       this.app.workspace.requestResize?.();
     }
     updateMobileChrome() {
-      const workspace = this.app.workspace;
-      const profile = deviceProfile(this.app, document);
-      const enabled = !this.cardsUnloaded && profile.mobile && this.settings.cardNavigation;
-      const isNavigation = view => enabled && this.managedPaths.has(view?.file?.path)
-        && (view.getMode?.() ?? (view.previewMode?.containerEl?.style.display === "none" ? "source" : "preview")) === "preview";
-      for (const leaf of workspace.getLeavesOfType("markdown")) leaf.view.containerEl?.classList.toggle("nc-mobile-navigation", !!isNavigation(leaf.view));
-      const view = workspace.activeLeaf?.view;
-      const active = isNavigation(view);
-      const body = document.body;
-      // Tablet headers also contain tabs and sidebar controls. Never apply
-      // phone-wide hide/floating overrides to that native tablet navigation.
-      body.classList.toggle("nc-mobile-chrome-hidden", !!active && !profile.tablet && this.settings.mobileChrome === "hidden");
-      body.classList.toggle("nc-mobile-chrome-visible", !!active && !profile.tablet && this.settings.mobileChrome === "visible");
-      this.updateMobileSafeArea(active && !profile.tablet && this.settings.mobileChrome === "hidden" ? view.containerEl : null);
-      // Mode changes do not always produce a file-open event. Watch only the
-      // native mode wrappers, never the cards or the whole document subtree.
-      const observedView = enabled ? view : null;
-      if (this.mobileChromeView !== observedView) {
-        this.mobileChromeObserver?.disconnect();
-        this.mobileChromeObserver = null; this.mobileChromeView = observedView;
-        if (observedView) {
-          this.mobileChromeObserver = new MutationObserver(() => this.updateMobileChrome());
-          for (const el of [view.previewMode?.containerEl, view.sourceMode?.containerEl]) {
-            if (el) this.mobileChromeObserver.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
-          }
-          this.mobileChromeObserver.observe(body, { attributes: true, attributeFilter: ["style", "class"] });
-        }
-      }
+      // Native fixed/floating preferences belong to Obsidian.
+      document.body.classList.remove("nc-mobile-chrome-hidden","nc-mobile-chrome-visible");
+      for(const leaf of this.app.workspace.getLeavesOfType("markdown"))leaf.view.containerEl?.classList.remove("nc-mobile-navigation");
+      this.mobileChromeObserver?.disconnect();this.mobileChromeObserver=null;this.mobileChromeView=null;
+      this.updateMobileSafeArea(null);
     }
     updateMobileSafeArea(container) {
       if (this.mobileSafeAreaEl !== container) {

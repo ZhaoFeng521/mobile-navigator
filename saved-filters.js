@@ -15,7 +15,7 @@ class FilterSheet extends Modal {
   this.tags=field('标签');this.tags.value=this.draft.tags.join(' ');this.tags.placeholder='搜索或输入标签，空格分隔';
   this.match=field('标签匹配','select');choose(this.match,[['all','全部符合'],['any','任一符合']],this.draft.match);
   this.status=field('状态 status');this.status.value=String(this.draft.status);this.status.placeholder='输入或选择状态';
-  this.scope=field('范围','select');choose(this.scope,[['','整个笔记库'],...this.service.folders().map(f=>[f.absPath,f.absPath])],this.draft.folder);
+  this.folderInput=field('范围','select');choose(this.folderInput,[['','整个笔记库'],...this.service.folders().map(f=>[f.absPath,f.absPath])],this.draft.folder);
   this.recursive=field('包含子目录','input');this.recursive.type='checkbox';this.recursive.checked=this.draft.includeSubfolders;
   const candidates=this.service.candidates();
   for(const [input,values,id]of [[this.tags,candidates.tags,'tags'],[this.status,[...(candidates.properties.get('status')?.values()||[])],'status']]){const list=el(this.contentEl,'datalist');list.id='nc-filter-'+id+'-'+Date.now();input.setAttribute('list',list.id);for(const v of values){const o=el(list,'option');o.value=String(v);}}
@@ -23,12 +23,12 @@ class FilterSheet extends Modal {
   button(this.contentEl,'＋ 更多条件',()=>{this.addProperty({key:'',op:'equals',value:''});this.preview();},'nc-filter-more');
   this.link=field('链接已有筛选 MD（可选）');this.link.placeholder='选择已有筛选页面的路径';this.link.disabled=!!this.page;
   this.count=el(this.contentEl,'p','nc-filter-count');this.error=el(this.contentEl,'p','nc-filter-error');this.error.setAttribute('role','alert');
-  const actions=el(this.contentEl,'div','nc-sheet-actions');button(actions,'重置',()=>{this.tags.value='';this.status.value='';this.scope.value='';this.match.value='all';this.recursive.checked=true;this.extra.replaceChildren();this.rows=[];this.preview();});
+  const actions=el(this.contentEl,'div','nc-sheet-actions');button(actions,'取消',()=>this.close());button(actions,'重置',()=>{this.tags.value='';this.status.value='';this.folderInput.value='';this.match.value='all';this.recursive.checked=true;this.extra.replaceChildren();this.rows=[];this.preview();});
   this.save=button(actions,this.page?'保存修改':'保存并查看',()=>this.submit(),'mod-cta');
   this.contentEl.addEventListener('input',()=>this.preview());this.contentEl.addEventListener('change',()=>this.preview());this.preview();
  }
  addProperty(value){const row=el(this.extra,'div','nc-filter-property');const key=el(row,'input');key.setAttribute('aria-label','属性名');key.placeholder='属性名';key.value=value.key;const op=el(row,'select');op.setAttribute('aria-label','匹配方式');for(const [v,label]of [['equals','等于'],['contains','包含'],['not-equals','不等于'],['set','已设置'],['unset','未设置']]){const o=el(op,'option','',label);o.value=v;}op.value=value.op;const input=el(row,'input');input.setAttribute('aria-label','属性值');input.placeholder='属性值';input.value=String(value.value??'');const entry={key,op,input};this.rows.push(entry);button(row,'×',()=>{row.remove();this.rows=this.rows.filter(v=>v!==entry);this.preview();},'nc-filter-remove');}
- get(){const f=this.service.filter;return f.normalizeFilter({tags:this.tags.value.split(/[\s,，]+/).filter(Boolean),match:this.match.value,status:f.typedValue(this.status.value,[...(this.service.candidates().properties.get('status')?.values()||[])]),folder:this.scope.value,includeSubfolders:this.recursive.checked,properties:this.rows.filter(r=>r.key.value.trim()).map(r=>({key:r.key.value,op:r.op.value,value:f.typedValue(r.input.value,[...(this.service.candidates().properties.get(r.key.value)?.values()||[])])}))});}
+ get(){const f=this.service.filter;return f.normalizeFilter({tags:this.tags.value.split(/[\s,，]+/).filter(Boolean),match:this.match.value,status:f.typedValue(this.status.value,[...(this.service.candidates().properties.get('status')?.values()||[])]),folder:this.folderInput.value,includeSubfolders:this.recursive.checked,properties:this.rows.filter(r=>r.key.value.trim()).map(r=>({key:r.key.value,op:r.op.value,value:f.typedValue(r.input.value,[...(this.service.candidates().properties.get(r.key.value)?.values()||[])])}))});}
  preview(){if(this.count)this.count.textContent='找到 '+this.service.matching(this.service.plugin.lastFilterScan,this.get()).length+' 篇笔记';}
  async submit(){if(this.busy)return;this.busy=true;this.save.disabled=true;this.error.textContent='';try{let file;if(this.link.value.trim()){file=await this.service.link(this.link.value.trim());}else{file=await this.service.save(this.name.value,this.get(),this.page);}this.close();await this.service.plugin.openNavigatorNote(file.path,this.block?.navigationLeaf);}catch(e){this.error.textContent=e.message;}finally{this.busy=false;this.save.disabled=false;}}
 }
@@ -50,7 +50,15 @@ class SavedFilters {
  async migrate(oldPath,newPath){for(const p of await this.pages()){if(p.invalid)continue;const matches=v=>v===oldPath||v.startsWith(oldPath+'/');if(newPath&&matches(p.filter.folder)){p.filter.folder=newPath+p.filter.folder.slice(oldPath.length);await this.save(p.name,p.filter,p);}}
  this.plugin.settings.savedFilterPaths=(this.plugin.settings.savedFilterPaths||[]).flatMap(p=>p===oldPath||p.startsWith(oldPath+'/')?newPath?[newPath+p.slice(oldPath.length)]:[]:[p]);await this.plugin.saveSettings();}
  async renderHome(block,parent,scan){this.plugin.lastFilterScan=scan;parent.classList.add('nc-folder-home');const leaf=block.navigationLeaf;
- const entry=button(parent,'',()=>this.plugin.workbench.openView('folders',leaf),'nc-all-folders');setIcon(el(entry,'span','nc-home-folder-icon'),'folders');el(entry,'span','','所有文件夹');el(entry,'span','nc-home-entry-count',String(scan.root.childFolders.filter(f=>f.absPath!=='_Mobile Navigator').length));setIcon(el(entry,'span','nc-home-entry-arrow'),'chevron-right');
+ const files=this.plugin.workbench.visible(scan).notes;
+ const entries=el(parent,'div','nc-home-entries');
+ const entry=(target,label,icon,count,cls)=>{const b=button(target,'',()=>this.plugin.workbench.openView(target===types?label.toLowerCase():label==='收藏'?'favorites':'notes',leaf),cls);setIcon(el(b,'span','nc-home-folder-icon'),icon);el(b,'span','nc-home-entry-name',label);el(b,'span','nc-home-entry-count',String(count));setIcon(el(b,'span','nc-home-entry-arrow'),'chevron-right');return b;};
+ let types=null;
+ entry(entries,'所有文件','files',files.length,'nc-home-main-entry');
+ const pinned=this.plugin.settings.workbenchPinned||[],fav=this.plugin.settings.workbenchFolders||[];
+ entry(entries,'收藏','star',files.filter(f=>pinned.includes(f.path)).length+this.folders().filter(f=>fav.includes(f.absPath)).length,'nc-home-main-entry');
+ types=el(entries,'div','nc-home-types');
+ for(const [type,icon] of [['MD','file-text'],['PDF','file'],['Canvas','layout-dashboard']])entry(types,type,icon,files.filter(f=>f.extension===type.toLowerCase()).length,'nc-home-type-entry');
  const section=(name,label,run)=>{const s=el(parent,'section','nc-home-section');const h=el(s,'div','nc-home-section-head');el(h,'h2','',name);button(h,label,run,'nc-home-section-add');return el(s,'div','nc-home-folder-list');};
  const favorites=section('收藏的文件夹','＋ 添加',()=>this.plugin.workbench.customize('folders'));
  const folders=this.folders().filter(f=>this.plugin.settings.workbenchFolders.includes(f.absPath));

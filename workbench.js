@@ -66,18 +66,18 @@ class SearchPicker extends Modal {
   onClose() { this.contentEl.replaceChildren(); }
 }
 class CustomizeModal extends Modal {
-  constructor(service, scope = "modules") { super(service.app); this.service = service; this.scope = scope; }
+  constructor(service, scope = "modules") { super(service.app); this.service = service; this.customizationScope = scope; }
   onOpen() {
-    const settings = this.service.plugin.settings, [title, key] = CONFIG[this.scope];
+    const settings = this.service.plugin.settings, [title, key] = CONFIG[this.customizationScope];
     this.key = key; modalLayout(this, title);
-    if (this.scope === "modules") {
+    if (this.customizationScope === "modules") {
       this.enabled = new Set(settings.workbenchModules);
       this.order = [...settings.workbenchModules, ...MODULES.map(([id]) => id).filter(id => !this.enabled.has(id))];
       el(this.contentEl, "p", "setting-item-description", "选择首页显示的模块并调整顺序；各模块内容在自己的入口配置。");
       this.list = el(this.contentEl, "div", "nc-wb-config-list"); this.renderModules();
     } else {
       this.items = settings[key].map(item => typeof item === "string" ? item : { ...item });
-      if (this.scope === "shortcuts") {
+      if (this.customizationScope === "shortcuts") {
         this.shortcuts = new Set(settings.workbenchShortcuts);
         for (const [id, name] of SHORTCUTS) {
           const label = el(this.contentEl, "label", "nc-wb-config-row"); const input = el(label, "input"); input.type = "checkbox"; input.checked = this.shortcuts.has(id); el(label, "span", "", name);
@@ -86,13 +86,13 @@ class CustomizeModal extends Modal {
         el(this.contentEl, "h3", "", "常用目录");
       }
       this.list = el(this.contentEl, "div", "nc-wb-config-list"); this.renderItems();
-      if (this.scope === "plugins") {
+      if (this.customizationScope === "plugins") {
         el(this.contentEl, "p", "setting-item-description", "搜索已启用插件的命令名称或 ID。禁用或卸载后入口显示为不可用。");
         const name = el(this.contentEl, "label", "nc-wb-field", "入口名称（选填）"); this.commandName = el(name, "input"); this.commandName.maxLength = 60;
         const icon = el(this.contentEl, "label", "nc-wb-field", "入口图标"); this.commandIcon = el(icon, "select");
         for (const [index, label] of ["日历", "任务", "看板", "工作台", "笔记", "文件夹", "收藏", "闪电"].entries()) el(this.commandIcon, "option", "", label).value = ICONS[index];
       }
-      const kind = this.scope === "plugins" ? "commands" : this.scope === "pinned" ? "notes" : "folders";
+      const kind = this.customizationScope === "plugins" ? "commands" : this.customizationScope === "pinned" ? "notes" : "folders";
       action(this.contentEl, kind === "commands" ? "搜索并添加命令" : kind === "notes" ? "搜索并添加笔记" : "搜索并添加目录", "search", async () => {
         const candidates = await this.service.candidates(kind);
         new SearchPicker(this.service, kind === "commands" ? "搜索命令" : kind === "notes" ? "搜索笔记" : "搜索目录", candidates.filter(item => !this.items.some(value => (typeof value === "string" ? value : value.id) === item.id)), item => {
@@ -110,7 +110,7 @@ class CustomizeModal extends Modal {
   moveButtons(row, index, values, render) {
     for (const [step, label, icon] of [[-1, "上移", "arrow-up"], [1, "下移", "arrow-down"]]) {
       const b = action(row, label, icon, () => { const target = index + step; [values[index], values[target]] = [values[target], values[index]]; render.call(this); });
-      b.setAttribute("aria-label", `${label}${this.scope === "modules" ? MODULES.find(([id]) => id === values[index])[1] : typeof values[index] === "string" ? values[index] : values[index].name}`);
+      b.setAttribute("aria-label", `${label}${this.customizationScope === "modules" ? MODULES.find(([id]) => id === values[index])[1] : typeof values[index] === "string" ? values[index] : values[index].name}`);
       b.disabled = index + step < 0 || index + step >= values.length;
     }
   }
@@ -135,8 +135,8 @@ class CustomizeModal extends Modal {
   }
   async submit() {
     if (this.saving) return; this.saving = true; this.save.disabled = this.cancel.disabled = true;
-    const values = { [this.key]: this.scope === "modules" ? this.order.filter(id => this.enabled.has(id)) : this.items };
-    if (this.scope === "shortcuts") values.workbenchShortcuts = SHORTCUTS.map(([id]) => id).filter(id => this.shortcuts.has(id));
+    const values = { [this.key]: this.customizationScope === "modules" ? this.order.filter(id => this.enabled.has(id)) : this.items };
+    if (this.customizationScope === "shortcuts") values.workbenchShortcuts = SHORTCUTS.map(([id]) => id).filter(id => this.shortcuts.has(id));
     try { await this.service.update(values); this.close(); }
     catch (error) { this.error.textContent = error.message; }
     finally { this.saving = false; this.save.disabled = this.cancel.disabled = false; }

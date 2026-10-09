@@ -12,6 +12,12 @@ const request=async options=>{calls.push(options);assert.ok(options.headers.Auth
  await updater.assetDownload(assets[1],repository);await updater.assetDownload(assets[2],repository);
  await updater.download('https://outside.test/file',false,null).catch(()=>{});assert.ok(!calls.at(-1).headers.Authorization,'No token leaves GitHub repository scope');
  const other={...plugin,settings:{updateRepository:'test/other'}};const noCredential=new GithubUpdater(other,()=>{},()=>true,builtin);assert.equal(await noCredential.credential(),null);
+ const savedRoot='.obsidian/plugins/mobile-navigator';let savedCredential={repository:'test/old-private-plugin',token:'fixture-old-repository'};
+ const retained={...plugin,app:{...plugin.app,vault:{...plugin.app.vault,adapter:{exists:async()=>true,read:async()=>JSON.stringify(savedCredential)}}}};
+ const oldConfig=new GithubUpdater(retained,request,()=>true,builtin);assert.equal((await oldConfig.credential()).token,builtin.token,'Old repository credential must not block builtin authentication');assert.equal((await oldConfig.check()).newer,true);
+ savedCredential={repository,token:'fixture-custom-read'};const selectedConfig=new GithubUpdater(retained,()=>{},()=>true,builtin);assert.equal((await selectedConfig.credential()).token,'fixture-custom-read','User credential for selected repository still takes priority');
+ const unmatched=new GithubUpdater({...retained,settings:{updateRepository:'test/different'}},()=>{},()=>true,builtin);assert.equal(await unmatched.credential(),null,'Never reuse a different repository credential');
+ savedCredential={repository:'test/old-private-plugin',token:'fixture-old-repository'};const notFound=new GithubUpdater(retained,async()=>({status:404,text:''}),()=>true,builtin);await assert.rejects(notFound.check(),/404.*读取权限/);
  const denied=new GithubUpdater(plugin,async()=>({status:403,text:'',json:{message:'Resource not accessible by personal access token'}}),()=>true,builtin);await assert.rejects(denied.check(),/读取权限/);
  const limited=new GithubUpdater(plugin,async()=>({status:403,text:'',json:{message:'API rate limit exceeded'},headers:{'X-RateLimit-Remaining':'0','X-RateLimit-Reset':String(Math.floor(Date.now()/1000)+60)}}),()=>true,builtin);await assert.rejects(limited.check(),/预计.*恢复/);
  console.log('PASS: built-in private update credential, authenticated metadata and all asset routes, repository/host scope, and permission vs rate-limit errors.');

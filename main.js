@@ -2150,7 +2150,7 @@ const navigatorCardsUpdater = (() => {
 const module = { exports: {} };
 "use strict";
 const { requestUrl, requireApiVersion } = require("obsidian");
-const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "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" });
+const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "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" });
 const FILES = ["main.js", "styles.css", "manifest.json"];
 const VERSION = /^(?:v)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 function versionParts(value) {
@@ -2242,7 +2242,11 @@ class GithubUpdater {
       try {
         const data = JSON.parse(await adapter.read(path));
         if (typeof data.token !== "string" || !data.token.trim()) return this.builtInCredential();
-        return { repository: repositoryName(data.repository), token: data.token.trim(), activatedAt: Number.isFinite(data.activatedAt) && data.activatedAt > 0 ? data.activatedAt : null };
+        const savedRepository = repositoryName(data.repository);
+        // Old installations retain credentials for navigator-cards. They must
+        // not suppress the built-in credential for the selected repository.
+        if (savedRepository.toLowerCase() !== repositoryName(this.plugin.settings.updateRepository).toLowerCase()) return this.builtInCredential();
+        return { repository: savedRepository, token: data.token.trim(), activatedAt: Number.isFinite(data.activatedAt) && data.activatedAt > 0 ? data.activatedAt : null };
       } catch { throw new Error("本地更新认证配置无效，请在插件更新设置中重新保存令牌"); }
     })();
     return this.credentialPromise;
@@ -2272,7 +2276,7 @@ class GithubUpdater {
         if (url.toLowerCase().startsWith(prefix)) { headers.Authorization = `Bearer ${credential.token}`; headers["X-GitHub-Api-Version"] = "2022-11-28"; }
       }
       const result = await Promise.race([this.request({ url, headers, throw: false }), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("连接 GitHub 超时，请稍后重试")), 20000); })]);
-      if (result.status === 404) throw new Error("暂无可用的正式 Release 或安装文件；本地测试版发布到 GitHub 后即可更新。也请检查仓库地址和读取权限。");
+      if (result.status === 404) throw new Error("GitHub 返回 404：更新仓库、Release 或安装文件不存在，或当前密钥无读取权限。请核对仓库地址和密钥；私密仓库无权限时也会返回 404。");
       if (result.status === 401) throw new Error("GitHub 认证已失效，请在插件更新设置中更换令牌");
       if ([403, 429].includes(result.status)) {
         const headers = Object.fromEntries(Object.entries(result.headers || {}).map(([key,value]) => [key.toLowerCase(),String(value)]));
@@ -2875,18 +2879,18 @@ class SearchPicker extends Modal {
   onClose() { this.contentEl.replaceChildren(); }
 }
 class CustomizeModal extends Modal {
-  constructor(service, scope = "modules") { super(service.app); this.service = service; this.scope = scope; }
+  constructor(service, scope = "modules") { super(service.app); this.service = service; this.customizationScope = scope; }
   onOpen() {
-    const settings = this.service.plugin.settings, [title, key] = CONFIG[this.scope];
+    const settings = this.service.plugin.settings, [title, key] = CONFIG[this.customizationScope];
     this.key = key; modalLayout(this, title);
-    if (this.scope === "modules") {
+    if (this.customizationScope === "modules") {
       this.enabled = new Set(settings.workbenchModules);
       this.order = [...settings.workbenchModules, ...MODULES.map(([id]) => id).filter(id => !this.enabled.has(id))];
       el(this.contentEl, "p", "setting-item-description", "选择首页显示的模块并调整顺序；各模块内容在自己的入口配置。");
       this.list = el(this.contentEl, "div", "nc-wb-config-list"); this.renderModules();
     } else {
       this.items = settings[key].map(item => typeof item === "string" ? item : { ...item });
-      if (this.scope === "shortcuts") {
+      if (this.customizationScope === "shortcuts") {
         this.shortcuts = new Set(settings.workbenchShortcuts);
         for (const [id, name] of SHORTCUTS) {
           const label = el(this.contentEl, "label", "nc-wb-config-row"); const input = el(label, "input"); input.type = "checkbox"; input.checked = this.shortcuts.has(id); el(label, "span", "", name);
@@ -2895,13 +2899,13 @@ class CustomizeModal extends Modal {
         el(this.contentEl, "h3", "", "常用目录");
       }
       this.list = el(this.contentEl, "div", "nc-wb-config-list"); this.renderItems();
-      if (this.scope === "plugins") {
+      if (this.customizationScope === "plugins") {
         el(this.contentEl, "p", "setting-item-description", "搜索已启用插件的命令名称或 ID。禁用或卸载后入口显示为不可用。");
         const name = el(this.contentEl, "label", "nc-wb-field", "入口名称（选填）"); this.commandName = el(name, "input"); this.commandName.maxLength = 60;
         const icon = el(this.contentEl, "label", "nc-wb-field", "入口图标"); this.commandIcon = el(icon, "select");
         for (const [index, label] of ["日历", "任务", "看板", "工作台", "笔记", "文件夹", "收藏", "闪电"].entries()) el(this.commandIcon, "option", "", label).value = ICONS[index];
       }
-      const kind = this.scope === "plugins" ? "commands" : this.scope === "pinned" ? "notes" : "folders";
+      const kind = this.customizationScope === "plugins" ? "commands" : this.customizationScope === "pinned" ? "notes" : "folders";
       action(this.contentEl, kind === "commands" ? "搜索并添加命令" : kind === "notes" ? "搜索并添加笔记" : "搜索并添加目录", "search", async () => {
         const candidates = await this.service.candidates(kind);
         new SearchPicker(this.service, kind === "commands" ? "搜索命令" : kind === "notes" ? "搜索笔记" : "搜索目录", candidates.filter(item => !this.items.some(value => (typeof value === "string" ? value : value.id) === item.id)), item => {
@@ -2919,7 +2923,7 @@ class CustomizeModal extends Modal {
   moveButtons(row, index, values, render) {
     for (const [step, label, icon] of [[-1, "上移", "arrow-up"], [1, "下移", "arrow-down"]]) {
       const b = action(row, label, icon, () => { const target = index + step; [values[index], values[target]] = [values[target], values[index]]; render.call(this); });
-      b.setAttribute("aria-label", `${label}${this.scope === "modules" ? MODULES.find(([id]) => id === values[index])[1] : typeof values[index] === "string" ? values[index] : values[index].name}`);
+      b.setAttribute("aria-label", `${label}${this.customizationScope === "modules" ? MODULES.find(([id]) => id === values[index])[1] : typeof values[index] === "string" ? values[index] : values[index].name}`);
       b.disabled = index + step < 0 || index + step >= values.length;
     }
   }
@@ -2944,8 +2948,8 @@ class CustomizeModal extends Modal {
   }
   async submit() {
     if (this.saving) return; this.saving = true; this.save.disabled = this.cancel.disabled = true;
-    const values = { [this.key]: this.scope === "modules" ? this.order.filter(id => this.enabled.has(id)) : this.items };
-    if (this.scope === "shortcuts") values.workbenchShortcuts = SHORTCUTS.map(([id]) => id).filter(id => this.shortcuts.has(id));
+    const values = { [this.key]: this.customizationScope === "modules" ? this.order.filter(id => this.enabled.has(id)) : this.items };
+    if (this.customizationScope === "shortcuts") values.workbenchShortcuts = SHORTCUTS.map(([id]) => id).filter(id => this.shortcuts.has(id));
     try { await this.service.update(values); this.close(); }
     catch (error) { this.error.textContent = error.message; }
     finally { this.saving = false; this.save.disabled = this.cancel.disabled = false; }
@@ -3366,7 +3370,7 @@ class FilterSheet extends Modal {
   this.tags=field('标签');this.tags.value=this.draft.tags.join(' ');this.tags.placeholder='搜索或输入标签，空格分隔';
   this.match=field('标签匹配','select');choose(this.match,[['all','全部符合'],['any','任一符合']],this.draft.match);
   this.status=field('状态 status');this.status.value=String(this.draft.status);this.status.placeholder='输入或选择状态';
-  this.scope=field('范围','select');choose(this.scope,[['','整个笔记库'],...this.service.folders().map(f=>[f.absPath,f.absPath])],this.draft.folder);
+  this.folderInput=field('范围','select');choose(this.folderInput,[['','整个笔记库'],...this.service.folders().map(f=>[f.absPath,f.absPath])],this.draft.folder);
   this.recursive=field('包含子目录','input');this.recursive.type='checkbox';this.recursive.checked=this.draft.includeSubfolders;
   const candidates=this.service.candidates();
   for(const [input,values,id]of [[this.tags,candidates.tags,'tags'],[this.status,[...(candidates.properties.get('status')?.values()||[])],'status']]){const list=el(this.contentEl,'datalist');list.id='nc-filter-'+id+'-'+Date.now();input.setAttribute('list',list.id);for(const v of values){const o=el(list,'option');o.value=String(v);}}
@@ -3374,12 +3378,12 @@ class FilterSheet extends Modal {
   button(this.contentEl,'＋ 更多条件',()=>{this.addProperty({key:'',op:'equals',value:''});this.preview();},'nc-filter-more');
   this.link=field('链接已有筛选 MD（可选）');this.link.placeholder='选择已有筛选页面的路径';this.link.disabled=!!this.page;
   this.count=el(this.contentEl,'p','nc-filter-count');this.error=el(this.contentEl,'p','nc-filter-error');this.error.setAttribute('role','alert');
-  const actions=el(this.contentEl,'div','nc-sheet-actions');button(actions,'重置',()=>{this.tags.value='';this.status.value='';this.scope.value='';this.match.value='all';this.recursive.checked=true;this.extra.replaceChildren();this.rows=[];this.preview();});
+  const actions=el(this.contentEl,'div','nc-sheet-actions');button(actions,'取消',()=>this.close());button(actions,'重置',()=>{this.tags.value='';this.status.value='';this.folderInput.value='';this.match.value='all';this.recursive.checked=true;this.extra.replaceChildren();this.rows=[];this.preview();});
   this.save=button(actions,this.page?'保存修改':'保存并查看',()=>this.submit(),'mod-cta');
   this.contentEl.addEventListener('input',()=>this.preview());this.contentEl.addEventListener('change',()=>this.preview());this.preview();
  }
  addProperty(value){const row=el(this.extra,'div','nc-filter-property');const key=el(row,'input');key.setAttribute('aria-label','属性名');key.placeholder='属性名';key.value=value.key;const op=el(row,'select');op.setAttribute('aria-label','匹配方式');for(const [v,label]of [['equals','等于'],['contains','包含'],['not-equals','不等于'],['set','已设置'],['unset','未设置']]){const o=el(op,'option','',label);o.value=v;}op.value=value.op;const input=el(row,'input');input.setAttribute('aria-label','属性值');input.placeholder='属性值';input.value=String(value.value??'');const entry={key,op,input};this.rows.push(entry);button(row,'×',()=>{row.remove();this.rows=this.rows.filter(v=>v!==entry);this.preview();},'nc-filter-remove');}
- get(){const f=this.service.filter;return f.normalizeFilter({tags:this.tags.value.split(/[\s,，]+/).filter(Boolean),match:this.match.value,status:f.typedValue(this.status.value,[...(this.service.candidates().properties.get('status')?.values()||[])]),folder:this.scope.value,includeSubfolders:this.recursive.checked,properties:this.rows.filter(r=>r.key.value.trim()).map(r=>({key:r.key.value,op:r.op.value,value:f.typedValue(r.input.value,[...(this.service.candidates().properties.get(r.key.value)?.values()||[])])}))});}
+ get(){const f=this.service.filter;return f.normalizeFilter({tags:this.tags.value.split(/[\s,，]+/).filter(Boolean),match:this.match.value,status:f.typedValue(this.status.value,[...(this.service.candidates().properties.get('status')?.values()||[])]),folder:this.folderInput.value,includeSubfolders:this.recursive.checked,properties:this.rows.filter(r=>r.key.value.trim()).map(r=>({key:r.key.value,op:r.op.value,value:f.typedValue(r.input.value,[...(this.service.candidates().properties.get(r.key.value)?.values()||[])])}))});}
  preview(){if(this.count)this.count.textContent='找到 '+this.service.matching(this.service.plugin.lastFilterScan,this.get()).length+' 篇笔记';}
  async submit(){if(this.busy)return;this.busy=true;this.save.disabled=true;this.error.textContent='';try{let file;if(this.link.value.trim()){file=await this.service.link(this.link.value.trim());}else{file=await this.service.save(this.name.value,this.get(),this.page);}this.close();await this.service.plugin.openNavigatorNote(file.path,this.block?.navigationLeaf);}catch(e){this.error.textContent=e.message;}finally{this.busy=false;this.save.disabled=false;}}
 }
@@ -3401,7 +3405,15 @@ class SavedFilters {
  async migrate(oldPath,newPath){for(const p of await this.pages()){if(p.invalid)continue;const matches=v=>v===oldPath||v.startsWith(oldPath+'/');if(newPath&&matches(p.filter.folder)){p.filter.folder=newPath+p.filter.folder.slice(oldPath.length);await this.save(p.name,p.filter,p);}}
  this.plugin.settings.savedFilterPaths=(this.plugin.settings.savedFilterPaths||[]).flatMap(p=>p===oldPath||p.startsWith(oldPath+'/')?newPath?[newPath+p.slice(oldPath.length)]:[]:[p]);await this.plugin.saveSettings();}
  async renderHome(block,parent,scan){this.plugin.lastFilterScan=scan;parent.classList.add('nc-folder-home');const leaf=block.navigationLeaf;
- const entry=button(parent,'',()=>this.plugin.workbench.openView('folders',leaf),'nc-all-folders');setIcon(el(entry,'span','nc-home-folder-icon'),'folders');el(entry,'span','','所有文件夹');el(entry,'span','nc-home-entry-count',String(scan.root.childFolders.filter(f=>f.absPath!=='_Mobile Navigator').length));setIcon(el(entry,'span','nc-home-entry-arrow'),'chevron-right');
+ const files=this.plugin.workbench.visible(scan).notes;
+ const entries=el(parent,'div','nc-home-entries');
+ const entry=(target,label,icon,count,cls)=>{const b=button(target,'',()=>this.plugin.workbench.openView(target===types?label.toLowerCase():label==='收藏'?'favorites':'notes',leaf),cls);setIcon(el(b,'span','nc-home-folder-icon'),icon);el(b,'span','nc-home-entry-name',label);el(b,'span','nc-home-entry-count',String(count));setIcon(el(b,'span','nc-home-entry-arrow'),'chevron-right');return b;};
+ let types=null;
+ entry(entries,'所有文件','files',files.length,'nc-home-main-entry');
+ const pinned=this.plugin.settings.workbenchPinned||[],fav=this.plugin.settings.workbenchFolders||[];
+ entry(entries,'收藏','star',files.filter(f=>pinned.includes(f.path)).length+this.folders().filter(f=>fav.includes(f.absPath)).length,'nc-home-main-entry');
+ types=el(entries,'div','nc-home-types');
+ for(const [type,icon] of [['MD','file-text'],['PDF','file'],['Canvas','layout-dashboard']])entry(types,type,icon,files.filter(f=>f.extension===type.toLowerCase()).length,'nc-home-type-entry');
  const section=(name,label,run)=>{const s=el(parent,'section','nc-home-section');const h=el(s,'div','nc-home-section-head');el(h,'h2','',name);button(h,label,run,'nc-home-section-add');return el(s,'div','nc-home-folder-list');};
  const favorites=section('收藏的文件夹','＋ 添加',()=>this.plugin.workbench.customize('folders'));
  const folders=this.folders().filter(f=>this.plugin.settings.workbenchFolders.includes(f.absPath));
@@ -3965,6 +3977,22 @@ class CreateItemModal extends Modal {
   onClose() { this.contentEl.empty(); }
 }
 
+class DisplayOptionsModal extends Modal {
+  constructor(plugin){super(plugin.app);this.plugin=plugin;this.draft={folderLayout:plugin.settings.folderLayout,iconSize:plugin.settings.iconSize,cardSize:plugin.settings.cardSize,sortBy:plugin.settings.sortBy,sortDirection:plugin.settings.sortDirection};sheet(this);}
+  onOpen(){
+    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label","显示方式");this.titleEl.textContent="显示方式";
+    const group=(label,choices,key,icons=false)=>{const wrap=element(this.contentEl,"div","nc-display-group");if(!icons)element(wrap,"span","nc-display-caption",label);const options=element(wrap,"div",icons?"nc-display-tiles":"nc-display-segments");options.setAttribute("role","group");options.setAttribute("aria-label",label);const field=()=>typeof key==="function"?key():key;const update=()=>{for(const b of options.children)b.setAttribute("aria-pressed",String(this.draft[field()]===b.dataset.value));};for(const [id,text,icon]of choices){const b=button(options,text,icons?icon:null,()=>{this.draft[field()]=id;update();if(field()==="folderLayout")this.updateSize();});b.dataset.value=id;}update();return options;};
+    group("布局",[["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]],"folderLayout",true);
+    this.sizeOptions=group("项目大小",[["small","小"],["medium","中"],["large","大"]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");
+    group("排序",[["modified","修改时间"],["name","名称"],["created","创建时间"]],"sortBy");
+    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","","倒序 / 新到旧");this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label","倒序 / 新到旧");this.descending.checked=this.draft.sortDirection==="desc";
+    this.errorEl=element(this.contentEl,"p","nc-create-error");this.errorEl.setAttribute("role","alert");
+    const done=button(this.contentEl,"完成",null,async()=>{done.disabled=true;try{this.draft.sortDirection=this.descending.checked?"desc":"asc";Object.assign(this.plugin.settings,this.draft);await this.plugin.saveSettings();this.plugin.scheduleViewRefresh();this.close();}catch(e){this.errorEl.textContent=e.message;}finally{done.disabled=false;}},"nc-display-done mod-cta");this.updateSize();
+  }
+  updateSize(){const key=this.draft.folderLayout==="cards"?"cardSize":"iconSize";for(const b of this.sizeOptions.children)b.setAttribute("aria-pressed",String(b.dataset.value===this.draft[key]));}
+  onClose(){this.contentEl.empty();}
+}
+
 function enhance(BasePlugin, core) {
   class UpdateAccessPanel {
     constructor(plugin, container, statusSlot) { this.plugin = plugin; this.container = container; this.statusSlot = statusSlot; }
@@ -4274,10 +4302,6 @@ function enhance(BasePlugin, core) {
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
       });
       new Setting(display).setName("显示文件和文件夹操作按钮").setDesc("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。").addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
-      new Setting(display).setName("手机导航页工具栏").setDesc("手机可始终隐藏、使用原生上下固定栏或跟随 Obsidian 浮动。平板保留原生顶部栏、标签页和侧栏入口；仅影响导航页的阅读模式。").addDropdown(d => {
-        for (const [mode, label] of MOBILE_CHROME_MODES) d.addOption(mode, label);
-        d.setValue(this.plugin.settings.mobileChrome).onChange(value => this.plugin.setMobileChrome(value));
-      });
       new Setting(display).setName("图标视图大小").setDesc("手机小／中／大分别每行显示 4／3／2 个项目，也可在导航页的“显示”菜单调整；列表视图不受影响。").addDropdown(d => {
         for (const [size, label] of ICON_SIZES) d.addOption(size, label);
         d.setValue(this.plugin.settings.iconSize).onChange(value => this.plugin.setIconSize(value));
@@ -4503,15 +4527,7 @@ function enhance(BasePlugin, core) {
     bindBottomNav(page) {
       const preview=this.previewEl, doc=page.ownerDocument, win=doc.defaultView;
       if (!preview) return;
-      const nav=element(page,"nav","nc-top-navigation");
-      page.insertBefore(nav,page.firstChild);nav.setAttribute("aria-label","主要导航");applyAppearance(nav,this.plugin.settings);
-      const leaf=this.plugin.leafForElement(this.contentEl), service=this.plugin.workbench;
-      const current=this.navigationView==="favorites"?"favorites":this.navigationView||this.folderPath?"notes":"home";
-      for(const [id,label,icon] of [["home","首页","home"],["notes","笔记","notebook-pen"],["favorites","收藏","star"]]) {
-        const item=button(nav,label,icon,()=>id==="home"?this.goTo(""):service.openView(id,leaf),"nc-top-navigation-item");
-        if(id===current)item.setAttribute("aria-current","page");
-      }
-      if(!this.navigationView && !this.folderPath){const settings=page.querySelector(".nc-home-settings");if(settings){nav.append(settings);nav.classList.add("nc-home-navigation");}}
+      const leaf=this.plugin.leafForElement(this.contentEl);
       // Mount outside Markdown's transformed/scrolling ancestors. The native
       // navbar rectangle is the anchor, including its floating translation.
       const create=button(doc.body,"新建笔记","plus",()=>this.plugin.showCreation("note",this.folderPath,leaf),"nc-note-fab");
@@ -4523,12 +4539,18 @@ function enhance(BasePlugin, core) {
         create.hidden=!preview.isConnected||r.width===0||r.height===0||win.getComputedStyle(preview).display==="none"||this.app.workspace.activeLeaf!==leaf;
         if(create.hidden)return;
         const height=win.innerHeight, width=win.innerWidth;
+        // Reserve space within plugin content only; never style native chrome.
+        const nativeHeader=leaf.view.containerEl?.querySelector('.view-header');
+        const h=nativeHeader?.getBoundingClientRect();
+        const gap=h&&h.width>0&&h.height>0&&win.getComputedStyle(nativeHeader).display!=='none'?Math.max(0,h.bottom-r.top):0;
+        const topGap=`${Math.min(gap,160)}px`;if(page.style.getPropertyValue("--nc-native-header-gap")!==topGap)page.style.setProperty("--nc-native-header-gap",topGap);
         const bar=[...doc.querySelectorAll(".mobile-navbar")].find(el=>{const b=el.getBoundingClientRect(),c=win.getComputedStyle(el);return b.width>0&&b.height>0&&b.top<height&&b.bottom>0&&c.display!=="none"&&c.visibility!=="hidden"&&Number(c.opacity)>0;});
         const observedBar=bar||doc.querySelector(".mobile-navbar");
         if(observedBar!==trackedBar) {
           if(trackedBar)resize?.unobserve(trackedBar);
           changes.disconnect();changes.observe(doc.body,{attributes:true,attributeFilter:["class","style"]});
           if(observedBar){resize?.observe(observedBar);changes.observe(observedBar,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});}
+          if(nativeHeader)changes.observe(nativeHeader,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});
           trackedBar=observedBar;
         }
         const rect=bar?.getBoundingClientRect();
@@ -4539,10 +4561,11 @@ function enhance(BasePlugin, core) {
       const track=()=>{until=win.performance.now()+600;if(frame===null)frame=win.requestAnimationFrame(tick);};
       const resize=win.ResizeObserver?new win.ResizeObserver(track):null;resize?.observe(preview);
       const changes=new win.MutationObserver(track);changes.observe(doc.body,{attributes:true,attributeFilter:["class","style"]});
+      const nativeTop=leaf.view.containerEl?.querySelector(".view-header");if(nativeTop){changes.observe(nativeTop,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});resize?.observe(nativeTop);}
       doc.addEventListener("scroll",track,true);win.addEventListener("resize",track);win.visualViewport?.addEventListener("resize",track);
       const layout=this.app.workspace.on("layout-change",track),active=this.app.workspace.on("active-leaf-change",track);
       sync();track();
-      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);nav.remove();create.remove();this.bottomNavCleanup=null;};
+      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);create.remove();this.bottomNavCleanup=null;};
     }
     notifySizeChange() {
       const leaf = this.app.workspace.getLeavesOfType("markdown").find(leaf => leaf.view.containerEl?.contains(this.contentEl));
@@ -4738,8 +4761,8 @@ function enhance(BasePlugin, core) {
       const parts = this.folderPath.split("/").filter(Boolean);
       if (this.navigationView && !parts.length) {
         const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", "分类导航");
-        button(crumbs, "首页", null, () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
-        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
+        button(crumbs, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
+        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "所有文件", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
         return;
       }
       if (!parts.length) return;
@@ -4842,22 +4865,12 @@ function enhance(BasePlugin, core) {
       const top = element(header, "div", "nc-topbar");
       top.setAttribute("role", "toolbar"); top.setAttribute("aria-label", "导航工具栏");
       const heading = element(top, "div", "nc-home-heading");
-      if (isWorkbench) {
-        const dateLabel = element(heading, "p", "nc-wb-date nc-home-greeting");
-        const updateDate = () => {
-          const hour = new Date().getHours(), text = hour < 6 ? "晚上好" : hour < 9 ? "早上好" : hour < 12 ? "上午好" : hour < 18 ? "下午好" : "晚上好", icon = hour < 6 || hour >= 18 ? "moon-star" : hour < 9 ? "sunrise" : hour < 12 ? "sun" : "sun-medium";
-          if (dateLabel.dataset.greeting === text) return;
-          dateLabel.dataset.greeting = text; dateLabel.replaceChildren();
-          const mark = element(dateLabel, "span", "nc-greeting-icon"); setIcon(mark, icon);
-          element(dateLabel, "span", "nc-greeting-label", text);
-        };
-        updateDate(); const win=heading.ownerDocument.defaultView, timer=win.setInterval(updateDate,60000);
-        this.workbenchClockCleanup=()=>{win.clearInterval(timer);this.workbenchClockCleanup=null;};
-      } else if(page.dataset.ncHomeLayout !== "landscape") button(heading, "首页", "home", () => this.goTo(""), "nc-breadcrumb nc-home-button");
+      if (isWorkbench) element(heading,"h2","nc-compact-home-title","首页");
+      else button(heading, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb nc-home-button");
       const actions = element(top, "div", "nc-top-actions");
       const searchToggle = button(actions, "搜索", "search", () => toggleSearch(!this.searchOpen), "nc-icon-button nc-search-toggle");
       const currentView = VIEW_LAYOUTS.find(([id]) => id === this.plugin.settings.folderLayout);
-      const display = button(actions, "显示", currentView[2],
+      const display = button(actions, "排列", "layout-grid",
         event => this.plugin.showDisplayMenu(event.currentTarget), "nc-icon-button nc-display-button");
       display.querySelector(".nc-button-label").remove();
       display.setAttribute("aria-haspopup", "dialog");
@@ -4865,9 +4878,6 @@ function enhance(BasePlugin, core) {
         ? (this.plugin.settings.sortDirection === "asc" ? "A → Z" : "Z → A")
         : (this.plugin.settings.sortDirection === "desc" ? "新 → 旧" : "旧 → 新");
       display.title = `${currentView[1]} · ${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
-      button(actions, "新建文件夹", "folder-plus", () => this.plugin.showCreation("folder",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-folder-button");
-      button(actions, "新建笔记", "file-plus", () => this.plugin.showCreation("note",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-note-button");
-      if(this.navigationView === "filtered") button(actions,"编辑筛选","filter",()=>this.plugin.savedFilters.open(this,this.filterPage),"nc-icon-button nc-edit-filter");
       const settings = button(actions, "导航设置", "ellipsis", event => this.plugin.showSettingsMenu(event.currentTarget, this), "nc-icon-button nc-home-settings");
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
@@ -4900,8 +4910,9 @@ function enhance(BasePlugin, core) {
         choice.setAttribute("aria-pressed", String(this.quickFilter === value));
         return choice;
       });
-      if (isWorkbench) { searchToggle.hidden=true; display.hidden=true; for (const item of actions.querySelectorAll(".nc-create-folder-button,.nc-create-note-button")) item.hidden=true; }
+      if (isWorkbench) { display.hidden=true; }
       if (utilityView) { searchToggle.hidden=true; display.hidden=true; searchRow.hidden=true; for (const item of actions.querySelectorAll(".nc-create-folder-button,.nc-create-note-button")) item.hidden=true; }
+      const countLine=element(header,"div","nc-directory-count");
       const content = element(page, "div", "nc-browser-content");
       this.renderSelectionBar(page, content);
       const refresh = async () => {
@@ -4911,8 +4922,11 @@ function enhance(BasePlugin, core) {
         const dashboard = !this.navigationView && this.folderPath === "" && this.plugin.settings.workbenchEnabled && !this.homeBrowse && this.quickFilter === "all" && !query;
         let selected = this.filteredNode(scan, node, now);
         this.plugin.lastFilterScan=scan;
+        countLine.hidden=dashboard;
+        countLine.textContent=`${selected.directNotes.length} 篇 · ${selected.childFolders.length} 个文件夹`;
         if(this.navigationView === "folders")selected={...node,childFolders:node.childFolders.filter(f=>f.absPath!=="_Mobile Navigator"),directNotes:[]};
         if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error("筛选页面格式无效");selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
+        if(this.navigationView === "filtered")countLine.textContent=`${selected.directNotes.length} 篇`;
         if (this.plugin.settings.sortBy === "created") {
           await Promise.all(selected.childFolders.map(async folder => { folder.createdTime = await this.plugin.folderCreationTime(folder.absPath); }));
         }
@@ -4925,7 +4939,7 @@ function enhance(BasePlugin, core) {
         this.selectableItems.clear();
         this.homeWidgetsCleanup?.();
         content.replaceChildren();
-        quickBar.hidden = dashboard || this.navigationView === "filtered" || this.navigationView === "folders";
+        quickBar.hidden = true;
         if (utilityView) {
           quickBar.hidden = true;
           if(this.navigationView === "calendar") this.plugin.workbench.calendar.render(this,content,this.plugin.workbench.visible(scan).notes);
@@ -6088,21 +6102,10 @@ function enhance(BasePlugin, core) {
         this.folderCreatedTimes.clear(); this.notePreviews.clear();
         return block.render();
       });
+      if(block.navigationView === "filtered")menu.addItem("编辑筛选","filter",null,()=>this.savedFilters.open(block,block.filterPage));
+      menu.addItem("新建文件夹","folder-plus",null,()=>this.showCreation("folder",block.folderPath,block.navigationLeaf));
       menu.addItem(this.settings.initialized ? "更新导航页" : "生成导航页", "list-restart", null,
         () => this.settings.initialized ? this.rebuildAll() : this.initializeVault());
-      const profile = deviceProfile(this.app, menu.el.ownerDocument);
-      if (profile.mobile && !profile.tablet) {
-        menu.separator();
-        const label = element(menu.el, "div", "nc-popover-section-label", "手机工具栏");
-        label.id = "nc-mobile-chrome-label";
-        const options = element(menu.el, "div", "nc-mobile-chrome-options");
-        options.setAttribute("role", "group"); options.setAttribute("aria-labelledby", label.id);
-        for (const [mode, title] of MOBILE_CHROME_MODES) {
-          const option = button(options, title, null, () => menu.pick(() => this.setMobileChrome(mode)), "nc-popover-item");
-          option.setAttribute("aria-pressed", String(this.settings.mobileChrome === mode));
-          if (this.settings.mobileChrome === mode) setIcon(element(option, "span", "nc-popover-check"), "check");
-        }
-      }
       menu.separator();
       menu.addItem("打开插件设置", "settings", null, () => this.openPluginSettings());
       menu.show();
@@ -6112,44 +6115,7 @@ function enhance(BasePlugin, core) {
       const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.onClose=()=>tab.updateAccess?.dispose();modal.open();
     }
     showPluginUpdate() { new PluginUpdateModal(this).open(); }
-    showDisplayMenu(anchor) {
-      const menu = new CardsPopover(this, anchor, "显示选项");
-      for (const [layout, title, icon] of VIEW_LAYOUTS) {
-        menu.addItem(title, icon, this.settings.folderLayout === layout, () => this.setFolderLayout(layout));
-      }
-      menu.separator();
-      for (const [title, choices, current, change] of [
-        ["颜色风格", COLOR_STYLES, this.settings.colorStyle, value => this.setColorStyle(value)],
-        ["UI 风格", SKINS, this.settings.skin, value => this.setSkin(value)]
-      ]) {
-        const picker = element(menu.el, "label", "nc-skin-picker", title);
-        const select = element(picker, "select"); select.setAttribute("aria-label", title);
-        for (const [value, label] of choices) { const option = element(select, "option", "", label); option.value = value; }
-        select.value = current;
-        select.addEventListener("change", () => menu.pick(() => change(select.value)));
-      }
-      menu.separator();
-      if (["horizontal", "cards"].includes(this.settings.folderLayout)) {
-        const cardView = this.settings.folderLayout === "cards";
-        const sizes = element(menu.el, "div", "nc-size-options");
-        sizes.setAttribute("role", "group"); sizes.setAttribute("aria-label", cardView ? "卡片大小" : "图标大小");
-        for (const [size, title] of ICON_SIZES) {
-          const option = button(sizes, title, null, () => menu.pick(() => cardView ? this.setCardSize(size) : this.setIconSize(size)), "nc-size-option");
-          option.setAttribute("aria-pressed", String((cardView ? this.settings.cardSize : this.settings.iconSize) === size));
-        }
-        menu.separator();
-      }
-      for (const [sortBy, icon] of [["modified", "clock"], ["created", "calendar"], ["name", "a-arrow-down"]]) {
-        menu.addItem(SORT_LABELS[sortBy], icon, this.settings.sortBy === sortBy, () => this.setSort(sortBy));
-      }
-      menu.separator();
-      const defaultDirection = this.settings.sortBy === "name" ? "asc" : "desc";
-      menu.addItem("反向排序", "arrow-up-down", this.settings.sortDirection !== defaultDirection,
-        () => this.setSort(this.settings.sortBy, this.settings.sortDirection === "asc" ? "desc" : "asc"));
-      menu.separator();
-      menu.colors(this.settings.colorFilter, true, color => this.setColorFilter(color));
-      menu.show();
-    }
+    showDisplayMenu(anchor) { new DisplayOptionsModal(this).open(); }
     async setFolderLayout(layout) {
       if (!VIEW_LAYOUTS.some(([id]) => id === layout)) return;
       this.settings.folderLayout = layout;
@@ -6212,34 +6178,11 @@ function enhance(BasePlugin, core) {
       this.app.workspace.requestResize?.();
     }
     updateMobileChrome() {
-      const workspace = this.app.workspace;
-      const profile = deviceProfile(this.app, document);
-      const enabled = !this.cardsUnloaded && profile.mobile && this.settings.cardNavigation;
-      const isNavigation = view => enabled && this.managedPaths.has(view?.file?.path)
-        && (view.getMode?.() ?? (view.previewMode?.containerEl?.style.display === "none" ? "source" : "preview")) === "preview";
-      for (const leaf of workspace.getLeavesOfType("markdown")) leaf.view.containerEl?.classList.toggle("nc-mobile-navigation", !!isNavigation(leaf.view));
-      const view = workspace.activeLeaf?.view;
-      const active = isNavigation(view);
-      const body = document.body;
-      // Tablet headers also contain tabs and sidebar controls. Never apply
-      // phone-wide hide/floating overrides to that native tablet navigation.
-      body.classList.toggle("nc-mobile-chrome-hidden", !!active && !profile.tablet && this.settings.mobileChrome === "hidden");
-      body.classList.toggle("nc-mobile-chrome-visible", !!active && !profile.tablet && this.settings.mobileChrome === "visible");
-      this.updateMobileSafeArea(active && !profile.tablet && this.settings.mobileChrome === "hidden" ? view.containerEl : null);
-      // Mode changes do not always produce a file-open event. Watch only the
-      // native mode wrappers, never the cards or the whole document subtree.
-      const observedView = enabled ? view : null;
-      if (this.mobileChromeView !== observedView) {
-        this.mobileChromeObserver?.disconnect();
-        this.mobileChromeObserver = null; this.mobileChromeView = observedView;
-        if (observedView) {
-          this.mobileChromeObserver = new MutationObserver(() => this.updateMobileChrome());
-          for (const el of [view.previewMode?.containerEl, view.sourceMode?.containerEl]) {
-            if (el) this.mobileChromeObserver.observe(el, { attributes: true, attributeFilter: ["style", "class"] });
-          }
-          this.mobileChromeObserver.observe(body, { attributes: true, attributeFilter: ["style", "class"] });
-        }
-      }
+      // Native fixed/floating preferences belong to Obsidian.
+      document.body.classList.remove("nc-mobile-chrome-hidden","nc-mobile-chrome-visible");
+      for(const leaf of this.app.workspace.getLeavesOfType("markdown"))leaf.view.containerEl?.classList.remove("nc-mobile-navigation");
+      this.mobileChromeObserver?.disconnect();this.mobileChromeObserver=null;this.mobileChromeView=null;
+      this.updateMobileSafeArea(null);
     }
     updateMobileSafeArea(container) {
       if (this.mobileSafeAreaEl !== container) {

@@ -2,14 +2,10 @@ const assert=require('node:assert/strict');
 exports.run=async(page,outDir)=>{
  await page.setViewportSize({width:390,height:844});
  await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone');plugin.settings.autoRebuild=false;plugin.settings.workbenchEnabled=true;plugin.settings.mobileChrome='floating';await plugin.initializeVault();await plugin.openCards();});
- const nav=()=>page.getByRole('navigation',{name:'主要导航'}).filter({visible:true});
- const settled=async()=>{await nav().waitFor();await page.waitForTimeout(700);};await settled();
- assert.equal(await nav().getByRole('button',{name:/^(首页|笔记|收藏)$/}).count(),3);
- assert.equal(await page.locator('.nc-bottom-nav,.nc-landscape-nav').count(),0);
- const order=await page.evaluate(()=>{const p=app.workspace.activeLeaf.view.containerEl.querySelector('.nc-page');return p.firstElementChild.classList.contains('nc-top-navigation');});assert.ok(order);
- await nav().getByRole('button',{name:'笔记',exact:true}).click();await settled();assert.equal(await nav().getByRole('button',{name:'笔记',exact:true}).getAttribute('aria-current'),'page');
- await nav().getByRole('button',{name:'收藏',exact:true}).click();await settled();assert.equal(await nav().getByRole('button',{name:'收藏',exact:true}).getAttribute('aria-current'),'page');
- await nav().getByRole('button',{name:'首页',exact:true}).click();await settled();
+ const settled=async()=>{await page.waitForSelector('.fixture-view:visible .nc-topbar');await page.waitForTimeout(700);};await settled();
+ assert.equal(await page.locator('.nc-top-navigation,.nc-bottom-nav,.nc-landscape-nav').count(),0);
+ await page.evaluate(()=>{const h=document.createElement('div');h.className='view-header';h.style.cssText='position:fixed;top:0;left:0;width:100%;height:54px;z-index:41;background:var(--background-primary)';h.textContent='原生顶部操作栏';app.workspace.activeLeaf.view.containerEl.prepend(h);});await page.evaluate(()=>plugin.scheduleViewRefresh());await settled();const nativeStyle=await page.locator('.view-header').getAttribute('style');assert.equal(await page.locator('.view-header').getAttribute('style'),nativeStyle);const top=await page.locator('.fixture-view:visible .nc-topbar').boundingBox();assert.ok(top.y>=54,'Content tools avoid native top toolbar');await page.evaluate(()=>document.querySelector('.view-header').style.transform='translateY(10px)');await page.waitForTimeout(750);assert.ok((await page.locator('.fixture-view:visible .nc-topbar').boundingBox()).y>=64,'Content gap follows native top position');
+ await page.evaluate(()=>{plugin.settings.mobileChrome='hidden';plugin.updateMobileChrome();});assert.equal(await page.locator('.nc-mobile-chrome-hidden,.nc-mobile-chrome-visible').count(),0,'No native chrome override classes');
  await page.evaluate(()=>{const bar=document.createElement('div');bar.className='mobile-navbar';bar.style.cssText='position:fixed;bottom:20px;left:12px;right:12px;height:54px;border-radius:27px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);display:flex;align-items:center;justify-content:space-around;z-index:41';bar.innerHTML='<span>‹</span><span>›</span><span>⌕</span><span>＋</span><span>▢</span><span>☰</span>';document.body.append(bar);app.workspace.emit('layout-change');});await page.waitForTimeout(750);
  const geometry=()=>page.evaluate(()=>({fab:(()=>{const r=document.querySelector('.nc-note-fab:not([hidden])').getBoundingClientRect();return {top:r.top,bottom:r.bottom,right:r.right};})(),bar:document.querySelector('.mobile-navbar').getBoundingClientRect().top}));
  const fixed=await geometry();assert.equal(fixed.bar-fixed.fab.bottom,12);
@@ -22,5 +18,5 @@ exports.run=async(page,outDir)=>{
  await page.locator('.nc-note-fab:not([hidden])').click();assert.ok(await page.locator('.nc-creation-modal').isVisible());
  await page.locator('.nc-creation-modal').getByRole('button',{name:'取消',exact:true}).click();
  await page.evaluate(()=>plugin.openOrdinaryFile(app.vault.getAbstractFileByPath('科研/概述.md')));await page.waitForTimeout(350);assert.equal(await page.locator('.nc-note-fab:not([hidden])').count(),0);
- return {passed:true,cases:['1.2.0 top Home/Notes/Favorites navigation and selected state','creation button follows fixed/floating navbar, clears hidden navbar, opens creation and cleans up on ordinary notes'],previewDirectory:outDir};
+ return {passed:true,cases:['content header without segmented navigation or native chrome overrides','creation button follows fixed/floating navbar, clears hidden navbar, opens creation and cleans up on ordinary notes'],previewDirectory:outDir};
 };
