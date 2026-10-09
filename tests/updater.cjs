@@ -5,9 +5,9 @@ const { webcrypto } = require('node:crypto');
 const loaded = { exports: {} };
 new Function('require', 'module', fs.readFileSync(path.join(__dirname, '../updater.js'), 'utf8'))(() => ({}), loaded);
 const { GithubUpdater, compareVersions, repositoryName } = loaded.exports;
-const repository = 'example/mobile-navigator';
-const root = '.obsidian/plugins/mobile-navigator';
-const online = { id: 'mobile-navigator', name: '笔记浏览器', author: 'Tester', version: '1.2.2', minAppVersion: '1.4.0', description: 'Fixture', isDesktopOnly: false };
+const repository = 'example/navigator-cards';
+const root = '.obsidian/plugins/navigator-cards';
+const online = { id: 'navigator-cards', name: 'Mobile Navigator', author: 'Tester', version: '1.2.2', minAppVersion: '1.4.0', description: 'Fixture', isDesktopOnly: false };
 const source = 'module.exports = { default: class UpdatedPlugin {} };';
 function fixture() {
   const files = new Map([[`${root}/main.js`, 'old script'], [`${root}/manifest.json`, JSON.stringify({ ...online, version: '1.2.1' })], [`${root}/styles.css`, 'old styles'], [`${root}/data.json`, 'user settings'], ['我的笔记.md', '正文']]);
@@ -33,7 +33,7 @@ function activationFixture() {
 }
 (async()=>{
  assert.ok(compareVersions('1.10.0','1.9.9')>0);assert.equal(compareVersions('v1.2.1','1.2.1'),0);assert.throws(()=>compareVersions('1.2','1.0.0'));
- assert.equal(repositoryName('https://github.com/example/mobile-navigator.git'),repository);assert.throws(()=>repositoryName('https://evil.test/owner/name'));
+ assert.equal(repositoryName('https://github.com/example/navigator-cards.git'),repository);assert.throws(()=>repositoryName('https://evil.test/owner/name'));
  let f=fixture(), candidate=await f.updater.check();
  assert.ok(candidate.newer);assert.equal(candidate.notes,f.release.body);assert.equal(f.writes.length,0,'checking must not write any files');
  const installed=await f.updater.install(candidate);assert.ok(installed.restartRequired);assert.equal(f.files.get(`${root}/main.js`),source);assert.equal(f.files.get(`${root}/data.json`),'user settings');assert.equal(f.files.get('我的笔记.md'),'正文');assert.equal(f.files.get(`${installed.backup}/main.js`),'old script');
@@ -58,9 +58,9 @@ function activationFixture() {
  f=fixture();candidate=await f.updater.check();f.contents['main.js']='invalid !!!!';await assert.rejects(f.updater.install(candidate));assert.equal(f.writes.length,0,'invalid code must fail before backup/writes');
  f=fixture();candidate=await f.updater.check();f.plugin.settings.updateRepository='other/project';await assert.rejects(f.updater.install(candidate),/来源已改变/);assert.equal(f.writes.length,0);
  f=fixture();candidate=await f.updater.check();let loads=0;
- f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{loads++;const manifest=JSON.parse(f.files.get(`${root}/manifest.json`));if(manifest.version==='1.2.2')throw new Error('新版加载失败');f.plugin.app.plugins.plugins['mobile-navigator']={manifest};}};
- await assert.rejects(f.updater.install(candidate),/已恢复原版本/);assert.equal(loads,2);assert.equal(f.plugin.app.plugins.plugins['mobile-navigator'].manifest.version,'1.2.1');
- f=fixture();candidate=await f.updater.check();f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{f.plugin.app.plugins.plugins['mobile-navigator']={manifest:JSON.parse(f.files.get(`${root}/manifest.json`))};}};
+ f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{loads++;const manifest=JSON.parse(f.files.get(`${root}/manifest.json`));if(manifest.version==='1.2.2')throw new Error('新版加载失败');f.plugin.app.plugins.plugins['navigator-cards']={manifest};}};
+ await assert.rejects(f.updater.install(candidate),/已恢复原版本/);assert.equal(loads,2);assert.equal(f.plugin.app.plugins.plugins['navigator-cards'].manifest.version,'1.2.1');
+ f=fixture();candidate=await f.updater.check();f.plugin.app.plugins={plugins:{},unloadPlugin:async()=>{},loadManifests:async()=>{},loadPlugin:async()=>{f.plugin.app.plugins.plugins['navigator-cards']={manifest:JSON.parse(f.files.get(`${root}/manifest.json`))};}};
  assert.equal((await f.updater.install(candidate)).restartRequired,false);
  f=fixture();const bytes=new TextEncoder().encode(f.contents['main.js']).buffer;const hash=await webcrypto.subtle.digest('SHA-256',bytes);f.assets.find(a=>a.name==='main.js').digest='sha256:'+Buffer.from(hash).toString('hex');candidate=await f.updater.check();await f.updater.install(candidate);
  f=fixture();f.assets.find(a=>a.name==='main.js').digest='sha256:'+'0'.repeat(64);candidate=await f.updater.check();await assert.rejects(f.updater.install(candidate),/校验失败/);assert.equal(f.writes.length,0);
@@ -79,7 +79,7 @@ function activationFixture() {
  // Explicit version selection can reinstall or downgrade, with the same validation and backups.
  f=fixture();const original=f.updater.request;f.updater.request=options=>original({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});
  f.plugin.manifest.version='1.2.3';candidate=await f.updater.check('1.2.2');assert.equal(candidate.selected,true);assert.equal(candidate.downgrade,true);assert.equal(candidate.newer,false);
- const downgraded=await f.updater.install(candidate);assert.equal(downgraded.version,'1.2.2');const branded=JSON.parse(f.files.get(`${root}/manifest.json`));assert.equal(branded.name,f.plugin.manifest.name);assert.equal(branded.author,f.plugin.manifest.author);assert.equal(f.files.get(`${root}/data.json`),'user settings');
+ const downgraded=await f.updater.install(candidate);assert.equal(downgraded.version,'1.2.2');const branded=JSON.parse(f.files.get(`${root}/manifest.json`));assert.equal(branded.name,'Mobile Navigator');assert.equal(branded.author,'ZhaoFeng');assert.equal(f.files.get(`${root}/data.json`),'user settings');
  f=fixture();const sameRequest=f.updater.request;f.updater.request=options=>sameRequest({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});f.plugin.manifest.version='1.2.2';candidate=await f.updater.check('1.2.2');assert.equal(candidate.installable,true);assert.equal(candidate.downgrade,false);await f.updater.install(candidate);
  f=fixture();const mismatchRequest=f.updater.request;f.updater.request=options=>mismatchRequest({...options,url:options.url.includes('/releases/tags/')?`https://api.github.com/repos/${repository}/releases/latest`:options.url});await assert.rejects(f.updater.check('1.2.0'),/所选版本/);assert.equal(f.writes.length,0);
  f=fixture();const releaseList=[{...f.release,tag_name:'v1.2.2'},{...f.release,tag_name:'1.2.1'},{...f.release,tag_name:'1.2.0',draft:true},{...f.release,tag_name:'1.3.0',prerelease:true},{...f.release,tag_name:'invalid'},{...f.release,tag_name:'1.1.9',assets:[]}];f.updater.request=async options=>({status:200,text:JSON.stringify(releaseList),json:releaseList});assert.deepEqual(await f.updater.listVersions(),[{version:'1.2.2',tag:'v1.2.2'},{version:'1.2.1',tag:'1.2.1'}]);assert.equal(f.writes.length,0);

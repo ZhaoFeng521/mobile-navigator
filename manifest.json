@@ -1,10 +1,10 @@
 {
-  "id": "mobile-navigator",
+  "id": "navigator-cards",
   "name": "Mobile Navigator",
-  "version": "1.0.5",
+  "version": "1.2.0",
   "minAppVersion": "1.4.0",
-  "description": "手机优先的笔记目录：文件夹、最近、收藏、可保存分类与原生 Markdown 导航。",
+  "description": "固定的轻量工作台：首页继续阅读、待办清单、标签漫游与笔记库统计，支持手机和平板电脑及笔记浏览管理。",
   "author": "ZhaoFeng",
   "isDesktopOnly": false,
-  "authorUrl": "https://github.com/ZhaoFeng521"
+  "updatedAt": 1791299660188
 }

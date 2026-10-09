@@ -1,0 +1,70 @@
+const assert = require('node:assert/strict');
+exports.run = async page => {
+  const view=s=>page.locator('.fixture-view:visible '+s);
+  const settled=()=>page.waitForFunction(()=>!plugin.viewRefreshTimer&&[...plugin.cardBlocks].every(block=>!block.restoringPosition)&&!!document.querySelector('.fixture-view:not([style*="display: none"]) .nc-fixed-workbench'));
+  await page.evaluate(async()=>{
+    plugin.settings.autoRebuild=false;
+    await app.vault.createFolder('研究笔记');await app.vault.createFolder('阅读摘录');
+    await app.vault.create('研究笔记/实验设计与结果分析.md','# 实验设计与结果分析\n记录对照方案、实验设置和关键结论。\n#研究 #实验\n'+Array.from({length:28},(_,i)=>'- [ ] '+(i===0?'整理论文对照实验':'推进研究事项 '+i)).join('\r\n')+'\n```\n- [ ] 代码块中的条目不应统计\n```');
+    await app.vault.create('阅读摘录/贝叶斯优化阅读笔记.md','# 贝叶斯优化阅读笔记\n围绕采集函数、预算分配与仿真整理思路。\n#研究 #阅读');
+    await app.vault.create('阅读摘录/把想法写下来.md','# 把想法写下来\n今天读到的有趣想法，以及想继续尝试的小事。\n#生活 #阅读');
+    await app.vault.create('研究笔记/特别长的笔记标题用来验证文字换行和截断不会影响右边的按钮及其他内容的正常展示.md','简洁的正文。\n#实验');
+    for(let i=0;i<36;i++)await app.vault.create('研究笔记/标签样本-'+i+'.md','# 样本\n#标签-'+i+' #研究');
+    await app.vault.create('研究笔记/关系图.canvas','{"nodes":[],"edges":[]}');
+    plugin.settings.homeReadingHistory=[{path:'研究笔记/实验设计与结果分析.md',state:{mode:'preview'},scrollTop:120,updated:10},{path:'阅读摘录/贝叶斯优化阅读笔记.md',state:{mode:'preview'},scrollTop:75,updated:9},{path:'阅读摘录/把想法写下来.md',state:{},scrollTop:0,updated:8},{path:'研究笔记/特别长的笔记标题用来验证文字换行和截断不会影响右边的按钮及其他内容的正常展示.md',state:{},scrollTop:0,updated:7}];
+    plugin.settings.homeWidgetLayout=[];plugin.settings.homeLandscapeModules=[];plugin.settings.homeLayoutMode='mobile';
+    window.oldEditionPreferences=JSON.stringify({layout:plugin.settings.homeWidgetLayout,modules:plugin.settings.homeLandscapeModules});
+    await plugin.initializeVault();await plugin.openCards();window.fixedLeaf=app.workspace.activeLeaf;
+  });await settled();
+  assert.deepEqual(await view('.nc-fixed-section').evaluateAll(nodes=>nodes.map(node=>node.dataset.section)),['stats','reading','tasks','tags']);
+  assert.equal(await view('.nc-fixed-stats > .nc-floating-header').count(),1);
+  assert.equal(await view('.nc-mobile-workbench-header').count(),0);
+  assert.equal(await view('.nc-fixed-reading-row').count(),2);
+  assert.equal(await view('.nc-fixed-task-row').count(),3);
+  assert.equal(await view('.nc-fixed-tag').count(),5);
+  const visibleCount=await page.evaluate(async()=>plugin.workbench.visible(await plugin.scanVaultWithManagedFallback()).notes.length);
+  assert.equal(Number(await view('.nc-fixed-metric strong').first().textContent()),visibleCount);
+  assert.equal(await view('.nc-hw-arrange,.nc-home-widgets,.nc-hw-resize,.nc-hw-delete,.nc-hw-config').count(),0);
+  assert.equal(await page.evaluate(()=>typeof plugin.workbench.widgets.startEdit),'undefined');
+  await page.evaluate(()=>{plugin.settingsTab.display();document.body.appendChild(plugin.settingsTab.containerEl);plugin.settingsTab.containerEl.id='fixed-home-settings';});
+  const settings=page.locator('#fixed-home-settings');assert.equal(await settings.getByText(/首页小组件|最多列数|横屏常用区|小组件字体/).count(),0);await settings.evaluate(node=>node.remove());
+  const geometry=[];
+  if (!process.env.NAVIGATOR_FIXED_HOME_INTERACTION_ONLY) for(const skin of ['paper','round','gallery','cabinet','soft','theme'])for(const width of [320,390,768,1024,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(async({skin,width})=>{app.isMobile=width<1100;document.body.classList.toggle('is-mobile',app.isMobile);document.body.classList.toggle('is-tablet',width>=600&&width<1100);document.body.classList.toggle('theme-dark',width===768);await plugin.setTextSize(width===320?150:100);await plugin.setSkin(skin);await plugin.openCards('',false,fixedLeaf);},{skin,width});await settled();
+    const result=await view('.nc-fixed-layout').evaluate(layout=>{const sections=[...layout.children],reading=layout.querySelector('.nc-fixed-reading').getBoundingClientRect(),tasks=layout.querySelector('.nc-fixed-tasks').getBoundingClientRect(),tags=layout.querySelector('.nc-fixed-tags').getBoundingClientRect();return {overflow:document.documentElement.scrollWidth>innerWidth,overlap:sections.some((a,i)=>sections.slice(i+1).some(b=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return Math.min(x.right,y.right)>Math.max(x.left,y.left)+1&&Math.min(x.bottom,y.bottom)>Math.max(x.top,y.top)+1;})),side:layout.closest('.nc-page').dataset.ncHomeLayout==='landscape'&&layout.clientWidth>=640?reading.left>tags.left&&tasks.left>tags.left&&Math.abs(reading.left-tasks.left)<1:tags.left>tasks.left&&Math.abs(tags.top-tasks.top)<1,readingAbove:reading.bottom<=tasks.top,framed:sections.some(node=>node.dataset.section!=='stats'&&getComputedStyle(node).boxShadow!=='none'),taskFont:parseFloat(getComputedStyle(layout.querySelector('.nc-fixed-task-link')).fontSize),innerScroll:[...layout.querySelectorAll('*')].some(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight+2&&['auto','scroll'].includes(getComputedStyle(node).overflowY))};});
+    assert.equal(result.overflow,false,JSON.stringify({skin,width,result}));assert.equal(result.overlap,false);assert.equal(result.framed,false);assert.equal(result.side,true);assert.equal(result.readingAbove,true);assert.ok(result.taskFont<=16);assert.equal(result.innerScroll,false);
+    assert.equal(await view('.nc-fixed-stats > .nc-floating-header').count(),1);assert.equal(await view('.nc-floating-header').count(),1);assert.equal(await view('.nc-mobile-workbench-header').count(),0);
+    assert.equal(await view('.nc-fixed-layout').evaluate(n=>parseFloat(getComputedStyle(n).rowGap)<=20),true);
+    assert.equal(await view('.nc-fixed-section').count(),4);assert.equal(await view('.nc-hw-arrange').count(),0);
+    if(skin==='paper'&&width===390)await page.screenshot({path:'/tmp/navigator-cards-test/fixed-home-phone.png',fullPage:true});
+    if(skin==='paper'&&width===1440)await page.screenshot({path:'/tmp/navigator-cards-test/fixed-home-desktop.png',fullPage:true});
+    geometry.push({skin,width,side:result.side,font:result.taskFont});
+  }
+  await page.setViewportSize({width:1024,height:900});await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-tablet');await plugin.openCards('',false,fixedLeaf);});await settled();
+  assert.equal(await view('.nc-page').getAttribute('data-nc-form'),'tablet');
+  await page.evaluate(()=>window.resizeHomeRoot=document.querySelector('.fixture-view:not([style*="display: none"]) .nc-fixed-layout'));
+  for(const width of [540,1024]){
+    await page.setViewportSize({width,height:900});
+    assert.equal(await view('.nc-fixed-layout').evaluate((layout,width)=>{const r=layout.querySelector('.nc-fixed-reading').getBoundingClientRect(),t=layout.querySelector('.nc-fixed-tasks').getBoundingClientRect(),g=layout.querySelector('.nc-fixed-tags').getBoundingClientRect();return layout===resizeHomeRoot&&(width===540?g.left>t.left:r.left>g.left&&t.left>g.left);},width),true);
+  }
+  await page.setViewportSize({width:390,height:844});await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile');document.body.classList.remove('theme-dark','is-tablet');await plugin.setSkin('paper');await plugin.openCards('',false,fixedLeaf);});await settled();
+  const homepage=await page.evaluate(()=>fixedLeaf.view.file.path);
+  await view('.nc-fixed-task-link').first().click();assert.equal(await page.evaluate(()=>fixedLeaf.view.file.path),homepage);
+  await view('.nc-fixed-task-row').first().getByRole('checkbox').check();await page.waitForFunction(()=>app.vault.getAbstractFileByPath('研究笔记/实验设计与结果分析.md').content.includes('- [x] 整理论文对照实验'));await settled();assert.equal(await view('.nc-fixed-task-row').count(),3);assert.ok(await page.evaluate(()=>app.vault.getAbstractFileByPath('研究笔记/实验设计与结果分析.md').content.includes('- [ ] 代码块中的条目不应统计')));
+  await view('.nc-fixed-tasks .nc-fixed-section-more').click();await view('.nc-fixed-collection .nc-fixed-task-row').nth(26).waitFor();assert.equal(await view('.nc-fixed-task-row').count(),27);
+  assert.equal(await view('.nc-fixed-collection').evaluate(root=>[...root.querySelectorAll('*')].some(node=>node.clientHeight>0&&node.scrollHeight>node.clientHeight+2&&['auto','scroll'].includes(getComputedStyle(node).overflowY))),false);
+  await page.evaluate(()=>plugin.openCards('',false,fixedLeaf));await settled();
+  await view('.nc-fixed-tags .nc-fixed-section-more').click();await view('.nc-fixed-collection .nc-fixed-tag').nth(35).waitFor();assert.ok(await view('.nc-fixed-tag').count()>36);
+  await page.evaluate(()=>plugin.openCards('',false,fixedLeaf));await settled();
+  await view('.nc-fixed-tag').filter({hasText:'#阅读'}).click();const modal=page.getByRole('dialog',{name:'标签：#阅读',exact:true});await modal.waitFor();assert.equal(await modal.locator('.nc-fixed-tag-file').count(),2);assert.equal(await modal.getByRole('searchbox',{name:'搜索标签笔记'}).isVisible(),false);assert.equal(await page.evaluate(()=>document.activeElement.matches('input,textarea,[contenteditable="true"]')),false);await page.screenshot({path:'/tmp/navigator-cards-test/tag-list-before-search.png'});await modal.getByRole('button',{name:'搜索',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'搜索标签笔记');await modal.getByRole('searchbox',{name:'搜索标签笔记'}).fill('贝叶斯');assert.equal(await modal.locator('.nc-fixed-tag-file').count(),1);await modal.getByRole('button',{name:'关闭搜索',exact:true}).click();assert.equal(await modal.getByRole('searchbox',{name:'搜索标签笔记'}).isVisible(),false);assert.equal(await modal.locator('.nc-fixed-tag-file').count(),2);await modal.getByRole('button',{name:'搜索',exact:true}).click();await modal.getByRole('searchbox',{name:'搜索标签笔记'}).fill('贝叶斯');assert.equal(await modal.locator('.nc-fixed-tag-file').count(),1);await modal.locator('.nc-fixed-tag-file').click();await page.waitForFunction(()=>fixedLeaf.view.file.path==='阅读摘录/贝叶斯优化阅读笔记.md');await page.evaluate(()=>plugin.openCards('',false,fixedLeaf));await settled();
+  assert.equal(await view('.nc-fixed-reading-row').first().getAttribute('data-path'),'阅读摘录/贝叶斯优化阅读笔记.md');
+  await view('.nc-fixed-reading-row').first().locator('.nc-fixed-reading-open').click();await page.waitForFunction(()=>fixedLeaf.view.file.path==='阅读摘录/贝叶斯优化阅读笔记.md');await page.evaluate(()=>plugin.openCards('',false,fixedLeaf));await settled();
+  const cdp=await page.context().newCDPSession(page);const heading=await view('.nc-fixed-reading .nc-fixed-section-head').boundingBox();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:heading.x+8,y:heading.y+8,id:1}]});await page.waitForTimeout(650);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.equal(await page.locator('.nc-hw-editor-bar,.is-editing,.nc-hw-drag-ghost').count(),0);await cdp.detach();
+  await view('.nc-home-settings').click();await page.getByRole('dialog',{name:'导航设置',exact:true}).waitFor();await page.keyboard.press('Escape');
+  const retained=await page.evaluate(()=>{const block=[...plugin.cardBlocks].find(b=>fixedLeaf.view.containerEl.contains(b.contentEl));block.onunload();return !!block.contentEl.querySelector('.nc-fixed-stats > .nc-floating-header');});assert.equal(retained,true,'Cached Markdown keeps the combined header in place');
+  await page.waitForFunction(()=>[...plugin.cardBlocks].some(b=>b.cardLifecycleActive&&fixedLeaf.view.containerEl.contains(b.contentEl)));await settled();assert.equal(await view('.nc-fixed-stats > .nc-floating-header').count(),1);await view('.nc-home-settings').click();await page.getByRole('dialog',{name:'导航设置',exact:true}).waitFor();await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>JSON.stringify({layout:plugin.settings.homeWidgetLayout,modules:plugin.settings.homeLandscapeModules})),await page.evaluate(()=>oldEditionPreferences));
+  await page.evaluate(()=>{for(const file of app.vault.getMarkdownFiles())if(!plugin.managedPaths.has(file.path))file.content='无标签，无待办。';plugin.settings.homeReadingHistory=[];plugin.settings.homeReading=null;plugin.settings.lastOpenedNote='';plugin.workbench.widgets.parsed.clear();});await page.evaluate(()=>plugin.openCards('',false,fixedLeaf));await settled();assert.equal(await view('.nc-fixed-tasks .nc-fixed-empty').count(),1);assert.equal(await view('.nc-fixed-tags .nc-fixed-empty').count(),1);
+  return {passed:true,cases:['Exactly four fixed frameless sections regardless of old layout/template preferences; editable component implementation and settings are absent; previous edition preferences retained',geometry.length?'Six UI styles and five widths: phone retains compact pairs; tablet/desktop reading and tasks occupy right column; no overlap, overflow or inner scroll':'Interaction regression: tablet collapse, task and tag collections, settings and cached Markdown recovery','Plain task text does not navigate; separate checkbox updates source and preserves fenced code; View All opens full page task/tag collections','Greeting, settings and statistics share one section; one live header survives data refresh and cached Markdown recovery; compact section gaps retain touch targets','Tag list opens without search or editable focus; explicit search filters, closes and resets; matching note opens correctly; reading history, empty states and settings stay usable'],geometry};
+};

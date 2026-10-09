@@ -224,7 +224,7 @@ class GithubUpdater {
       if (!candidate.selected && compareVersions(online.version, manifest.version) <= 0) throw new Error("在线版本不高于当前版本，已取消安装");
       // Historical releases keep their original code, while the installed
       // plugin retains the current product name and author after a rollback.
-      online.name = manifest.name; online.author = manifest.author;
+      online.name = "Mobile Navigator"; online.author = "ZhaoFeng";
       // Keep the installation time with the manifest, so failed writes or
       // reloads restore the original version and its timestamp together.
       online.updatedAt = Date.now();

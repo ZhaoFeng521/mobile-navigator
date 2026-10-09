@@ -1,9 +1,19 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const read = name => fs.readFileSync(path.join(__dirname, name), "utf8");
-const wrap = (name, file) => `\nconst ${name} = (() => { const module = { exports: {} }; const exports = module.exports;\n${read(file)}\nreturn module.exports; })();\n`;
-let bundle = read("core.js");
-bundle += wrap("mobileMigration", "migration-service.js") + wrap("mobileFilter", "filter-service.js") + wrap("mobileService", "mobile-service.js") + wrap("navigatorCardsUpdater", "updater.js") + wrap("navigatorFilePreviews", "file-previews.js") + wrap("navigatorCardsExtension", "cards.js");
-bundle += `\nAutoMocNavigatorPlugin = navigatorCardsExtension.enhance(AutoMocNavigatorPlugin, { MOCNavigatorSettingTab, collectManagedNavigatorPathSet, isManagedNavigatorPageContent, isManagedNavigatorFile, findFolderByPath, isFolderExcluded, computeHomePath, mocPathForNode, scanVault, GithubUpdater: navigatorCardsUpdater.GithubUpdater, repositoryName: navigatorCardsUpdater.repositoryName, MobileService: mobileService.MobileService, Filter: mobileFilter, Migration: mobileMigration, FilePreviewService: navigatorFilePreviews.FilePreviewService });\n`;
-fs.writeFileSync(path.join(__dirname, "main.js"), bundle);
-console.log("Built Mobile Navigator " + JSON.parse(read("manifest.json")).version);
+const core = fs.readFileSync(path.join(__dirname, "core.js"), "utf8");
+const cards = fs.readFileSync(path.join(__dirname, "cards.js"), "utf8");
+const updater = fs.readFileSync(path.join(__dirname, "updater.js"), "utf8");
+const filePreviews = fs.readFileSync(path.join(__dirname, "file-previews.js"), "utf8");
+const homeWidgets = fs.readFileSync(path.join(__dirname, "home-widgets.js"), "utf8");
+const workbench = fs.readFileSync(path.join(__dirname, "workbench.js"), "utf8");
+const calendar = fs.readFileSync(path.join(__dirname, "activity-calendar.js"), "utf8");
+// Obsidian plugins are loaded from a single bundle. Keep the readable extension
+// separately for maintenance, but do not require relative modules at runtime.
+const output = core + '\nconst navigatorCardsUpdater = (() => {\nconst module = { exports: {} };\n' + updater + '\nreturn module.exports;\n})();\nconst navigatorCardsExtension = (() => {\nconst module = { exports: {} };\nconst exports = module.exports;\n' + cards + '\nreturn module.exports;\n})();\nAutoMocNavigatorPlugin = navigatorCardsExtension.enhance(AutoMocNavigatorPlugin, { MOCNavigatorSettingTab, collectManagedNavigatorPathSet, isManagedNavigatorPageContent, isManagedNavigatorFile, findFolderByPath, isFolderExcluded, computeHomePath, mocPathForNode, scanVault, GithubUpdater: navigatorCardsUpdater.GithubUpdater, repositoryName: navigatorCardsUpdater.repositoryName });\n';
+const bundled = output.replace("const navigatorCardsExtension =", 'const navigatorWorkbench = (() => {\nconst module = { exports: {} };\n' + workbench + '\nreturn module.exports;\n})();\nconst navigatorCardsExtension =')
+  .replace("repositoryName: navigatorCardsUpdater.repositoryName", "repositoryName: navigatorCardsUpdater.repositoryName, WorkbenchService: navigatorWorkbench.WorkbenchService");
+const complete = bundled.replace("const navigatorCardsExtension =", "const navigatorFilePreviews = (() => {\nconst module = { exports: {} };\n" + filePreviews + "\nreturn module.exports;\n})();\nconst navigatorCardsExtension =").replace("WorkbenchService: navigatorWorkbench.WorkbenchService", "WorkbenchService: navigatorWorkbench.WorkbenchService, FilePreviewService: navigatorFilePreviews.FilePreviewService");
+const final = complete.replace("const navigatorWorkbench =", "const navigatorHomeWidgets = (() => {\nconst module = { exports: {} };\n" + homeWidgets + "\nreturn module.exports;\n})();\nconst navigatorWorkbench =").replace("FilePreviewService: navigatorFilePreviews.FilePreviewService", "FilePreviewService: navigatorFilePreviews.FilePreviewService, HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService");
+const withCalendar = final.replace("const navigatorWorkbench =", "const navigatorActivityCalendar = (() => {\nconst module = { exports: {} };\n" + calendar + "\nreturn module.exports;\n})();\nconst navigatorWorkbench =").replace("HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService", "HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService, ActivityCalendarService: navigatorActivityCalendar.ActivityCalendarService");
+fs.writeFileSync(path.join(__dirname, "main.js"), withCalendar);
+console.log("Built navigator-cards/main.js");

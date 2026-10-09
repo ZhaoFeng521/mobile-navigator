@@ -132,18 +132,18 @@ function parseListInput(input) {
 }
 
 // src/settings.ts
-var MANAGED_PAGE_FLAG = "mobileNavigatorPages";
-var MANAGED_PAGE_VERSION = "mobileNavigatorPageVersion";
+var MANAGED_PAGE_FLAG = "autoNavigatorPages";
+var MANAGED_PAGE_VERSION = "autoNavigatorVersion";
 var NAVIGATOR_TEXT = {
   en: {
     navigatorHeading: "## Auto Navigator",
-    navigatorNotice: "> This section is maintained automatically by 笔记浏览器. Please do not edit this section manually.",
+    navigatorNotice: "> This section is maintained automatically by Mobile Navigator. Please do not edit this section manually.",
     templateHeading: "## Description",
     templateDescription: "Write folder notes, project background, or useful links here. The plugin will not edit this section.",
     parentHeading: "### Parent",
     childFoldersHeading: "### Child folders",
     notesHeading: "### Notes",
-    settingsTitle: "笔记浏览器",
+    settingsTitle: "Mobile Navigator",
     sectionHome: "Home",
     homePathName: "Home folder",
     homePathDesc: "Relative to the vault root. Leave empty to use the vault root.",
@@ -208,7 +208,7 @@ var NAVIGATOR_TEXT = {
     workspaceSaveFailed: "Failed to save workspace snapshot. Check the console logs.",
     reinitializeConfirm: "Re-initialization will overwrite all plugin-managed navigator pages with the current navigator page template, including user-editable areas. Same-name notes not managed by the plugin will still not be overwritten directly. Continue?",
     confirmUnavailableReinitialize: "Cannot show the confirmation dialog. Re-initialization canceled.",
-    notInitialized: "笔记浏览器 has not been initialized. Run \"Initialize current vault\" first.",
+    notInitialized: "Mobile Navigator has not been initialized. Run \"Initialize current vault\" first.",
     rebuildSummary: "Processed {mocCount} navigator pages and Home (created {createdCount}, backed up {backupCount}).",
     noOrphans: "No orphan navigator pages found.",
     confirmUnavailableClean: "Cannot show the confirmation dialog. Cleanup canceled.",
@@ -220,13 +220,13 @@ var NAVIGATOR_TEXT = {
   },
   zh: {
     navigatorHeading: "## 自动导航",
-    navigatorNotice: "> 此区域由笔记浏览器自动维护，请不要手动修改本节内容。",
+    navigatorNotice: "> 此区域由Mobile Navigator自动维护，请不要手动修改本节内容。",
     templateHeading: "## 说明",
     templateDescription: "可以在这里写目录说明、项目背景、常用链接。插件不会修改本节内容。",
     parentHeading: "### 上级",
     childFoldersHeading: "### 子目录",
     notesHeading: "### 笔记",
-    settingsTitle: "笔记浏览器",
+    settingsTitle: "Mobile Navigator",
     sectionHome: "Home",
     homePathName: "Home 所在目录",
     homePathDesc: "相对库根目录，留空表示根目录。",
@@ -291,7 +291,7 @@ var NAVIGATOR_TEXT = {
     workspaceSaveFailed: "工作区快照保存失败，请查看控制台日志。",
     reinitializeConfirm: "重新初始化会用当前目录页模板覆盖所有插件托管的导航页，包括用户可编辑区域。未由插件托管的同名笔记仍不会被直接覆盖。是否继续？",
     confirmUnavailableReinitialize: "无法显示确认框，已取消重新初始化。",
-    notInitialized: "笔记浏览器尚未初始化，请先运行“初始化当前库”。",
+    notInitialized: "Mobile Navigator尚未初始化，请先运行“初始化当前库”。",
     rebuildSummary: "已处理 {mocCount} 个导航页和 Home（新建 {createdCount}，备份 {backupCount}）",
     noOrphans: "未发现孤立导航页。",
     confirmUnavailableClean: "无法显示确认框，已取消清理。",
@@ -353,7 +353,7 @@ var NAVIGATOR_HEADINGS = [navigatorText("zh", "navigatorHeading"), navigatorText
 var DEFAULT_NAVIGATOR_PAGE_TEMPLATE = getDefaultNavigatorPageTemplate("zh");
 var DEFAULT_SETTINGS = {
   homePath: "",
-  homeFileName: "Mobile Navigator",
+  homeFileName: "Home",
   excludedFolders: [],
   excludedFolderNames: ["templates"],
   excludedFileNames: ["README"],
@@ -392,17 +392,17 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
         this.plugin.settings.homePath = v.trim();
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "homePath";
+    ).settingEl.dataset.ncSetting = "homePath";
     new import_obsidian.Setting(containerEl).setName(tr("homeFileName")).setDesc(tr("homeFileDesc")).addText(
       (text) => text.setPlaceholder("Home").setValue(this.plugin.settings.homeFileName).onChange(async (v) => {
         this.plugin.settings.homeFileName = (v.trim() || "Home").replace(/\.md$/i, "");
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "homeFileName";
+    ).settingEl.dataset.ncSetting = "homeFileName";
     containerEl.createEl("h3", { text: tr("sectionExcludes") });
     const addListSetting = (name, desc, key, placeholder, resetValue) => {
       const setting = new import_obsidian.Setting(containerEl).setName(name).setDesc(desc);
-      setting.settingEl.dataset.mnSetting = key;
+      setting.settingEl.dataset.ncSetting = key;
       setting.settingEl.addClass("auto-navigator-pages-list-setting");
       setting.settingEl.style.display = "block";
       if (setting.controlEl)
@@ -465,13 +465,13 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
         const reinitialize = !!this.plugin.settings.initialized;
         await this.plugin.initializeVault({ forceTemplate: reinitialize, confirm: reinitialize });
       })
-    ).settingEl.dataset.mnSetting = "initialize";
+    ).settingEl.dataset.ncSetting = "initialize";
     containerEl.createEl("h3", { text: tr("sectionActions") });
     new import_obsidian.Setting(containerEl).setName(tr("rebuildAllName")).setDesc(tr("rebuildAllDesc")).addButton(
       (b) => b.setButtonText(tr("rebuildAllButton")).setWarning().onClick(async () => {
         await this.plugin.rebuildAll();
       })
-    ).settingEl.dataset.mnSetting = "rebuildAll";
+    ).settingEl.dataset.ncSetting = "rebuildAll";
     containerEl.createEl("h3", { text: tr("sectionBehavior") });
     new import_obsidian.Setting(containerEl).setName(tr("autoRebuildName")).setDesc(tr("autoRebuildDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.autoRebuild).onChange(async (v) => {
@@ -479,21 +479,21 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
         await this.plugin.saveSettings();
         this.plugin.refreshEventBindings();
       })
-    ).settingEl.dataset.mnSetting = "autoRebuild";
+    ).settingEl.dataset.ncSetting = "autoRebuild";
     new import_obsidian.Setting(containerEl).setName(tr("ribbonIconName")).setDesc(tr("ribbonIconDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.ribbonIcon).onChange(async (v) => {
         this.plugin.settings.ribbonIcon = v;
         await this.plugin.saveSettings();
         this.plugin.refreshRibbonIcon();
       })
-    ).settingEl.dataset.mnSetting = "ribbonIcon";
+    ).settingEl.dataset.ncSetting = "ribbonIcon";
     containerEl.createEl("h3", { text: tr("sectionMaintenance") });
     new import_obsidian.Setting(containerEl).setName(tr("createMissingMocName")).setDesc(tr("createMissingMocDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.createMissingMoc).onChange(async (v) => {
         this.plugin.settings.createMissingMoc = v;
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "createMissingMoc";
+    ).settingEl.dataset.ncSetting = "createMissingMoc";
     new import_obsidian.Setting(containerEl).setName(tr("pinMocName")).setDesc(tr("pinMocDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.pinMocToTop).onChange(async (v) => {
         this.plugin.settings.pinMocToTop = v;
@@ -504,8 +504,8 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
           await this.plugin.unpinAllMocs();
         }
       })
-    ).settingEl.dataset.mnSetting = "pinMocToTop";
-    new import_obsidian.Setting(containerEl).setName(tr("templateName")).setDesc(tr("templateDesc")).settingEl.dataset.mnSetting = "navigatorPageTemplate";
+    ).settingEl.dataset.ncSetting = "pinMocToTop";
+    new import_obsidian.Setting(containerEl).setName(tr("templateName")).setDesc(tr("templateDesc")).settingEl.dataset.ncSetting = "navigatorPageTemplate";
     const templateInputWrapper = containerEl.createDiv({ cls: "auto-navigator-pages-template-editor" });
     templateInputWrapper.style.marginTop = "8px";
     templateInputWrapper.style.marginBottom = "16px";
@@ -540,26 +540,26 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
         this.plugin.settings.nodeFolder.enabled = v;
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "nodeEnabled";
+    ).settingEl.dataset.ncSetting = "nodeEnabled";
     new import_obsidian.Setting(containerEl).setName(tr("nodeNameName")).setDesc(tr("nodeNameDesc")).addText(
       (text) => text.setPlaceholder("_node").setValue(this.plugin.settings.nodeFolder.name).onChange(async (v) => {
         this.plugin.settings.nodeFolder.name = (v.trim() || "_node").replace(/[\/\\]/g, "");
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "nodeName";
+    ).settingEl.dataset.ncSetting = "nodeName";
     new import_obsidian.Setting(containerEl).setName(tr("nodeExcludeName")).setDesc(tr("nodeExcludeDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.nodeFolder.excludeFromMoc).onChange(async (v) => {
         this.plugin.settings.nodeFolder.excludeFromMoc = v;
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "nodeExclude";
+    ).settingEl.dataset.ncSetting = "nodeExclude";
     containerEl.createEl("h3", { text: tr("sectionDebug") });
     new import_obsidian.Setting(containerEl).setName(tr("debugLogName")).setDesc(tr("debugLogDesc")).addToggle(
       (t) => t.setValue(this.plugin.settings.debugLog).onChange(async (v) => {
         this.plugin.settings.debugLog = v;
         await this.plugin.saveSettings();
       })
-    ).settingEl.dataset.mnSetting = "debugLog";
+    ).settingEl.dataset.ncSetting = "debugLog";
   }
 };
 
@@ -584,17 +584,13 @@ function scanFolder(folder, vault, settings, isRoot = false, metadataCache, mana
     directNotes: [],
     childFolders: []
   };
-  let expectedMocName = null;
-  if (!isRoot) {
-    const known = settings.mobileFolderPages?.[absPath];
-    const candidates = [known, ...Array.from({length: 1000}, (_, i) => `${absPath}/_Mobile Navigator${i ? "-" + (i + 1) : ""}.md`)].filter(Boolean);
-    for (const path of candidates) {
-      if (!path.startsWith(absPath + "/") || path.slice(absPath.length + 1).includes("/")) continue;
-      const item = vault.getAbstractFileByPath(path);
-      if (!item || isManagedNavigatorFile(item, metadataCache, managedPaths)) {
-        node.mocPath = path; node.hasMoc = !!item; expectedMocName = path.slice(absPath.length + 1);
-        (settings.mobileFolderPages ||= {})[absPath] = path; break;
-      }
+  const expectedMocName = isRoot ? null : `${name}.md`;
+  const expectedMocPath = isRoot ? null : absPath ? absPath + "/" + expectedMocName : expectedMocName;
+  if (!isRoot && expectedMocPath) {
+    const af = vault.getAbstractFileByPath(expectedMocPath);
+    if (af instanceof import_obsidian2.TFile) {
+      node.hasMoc = true;
+      node.mocPath = af.path;
     }
   }
   for (const child of folder.children) {
@@ -605,7 +601,7 @@ function scanFolder(folder, vault, settings, isRoot = false, metadataCache, mana
     } else if (child instanceof import_obsidian2.TFile) {
       if (!isRoot && child.name === expectedMocName)
         continue;
-      if (isManagedNavigatorFile(child, metadataCache, managedPaths) || metadataCache?.getFileCache?.(child)?.frontmatter?.autoNavigatorPages === true)
+      if (isManagedNavigatorFile(child, metadataCache, managedPaths))
         continue;
       if (isFileExcluded(child, settings, absPath))
         continue;
@@ -621,7 +617,7 @@ function collectRootNotes(vault, settings, metadataCache, managedPaths) {
   const out = [];
   for (const child of root.children) {
     if (child instanceof import_obsidian2.TFile) {
-      if (isManagedNavigatorFile(child, metadataCache, managedPaths) || metadataCache?.getFileCache?.(child)?.frontmatter?.autoNavigatorPages === true)
+      if (isManagedNavigatorFile(child, metadataCache, managedPaths))
         continue;
       if (isFileExcluded(child, settings, ""))
         continue;
@@ -697,7 +693,7 @@ function walk(node, fn) {
 function mocPathForNode(node) {
   if (!node || node.isRoot)
     return null;
-  return node.mocPath ?? (node.absPath ? `${node.absPath}/_Mobile Navigator.md` : `_Mobile Navigator.md`);
+  return node.mocPath ?? (node.absPath ? `${node.absPath}/${node.name}.md` : `${node.name}.md`);
 }
 function isDefaultUntitledName(name) {
   return /^(未命名|Untitled)(?: \d+)?$/i.test((name ?? "").trim());
@@ -788,7 +784,7 @@ function buildNavigatorSection(node, parentMocName, language = "zh") {
   out.push("");
   out.push(navigatorText(language, "navigatorHeading"));
   out.push("");
-  out.push("```mobile-navigator");
+  out.push("```navigator-cards");
   out.push("```");
   out.push("");
   out.push(navigatorText(language, "navigatorNotice"));
@@ -802,12 +798,12 @@ function buildNavigatorSection(node, parentMocName, language = "zh") {
       const parts = node.absPath.split("/");
       parts.pop();
       const alias = parts[parts.length - 1];
-      out.push(bulletPathLink(`${parts.join("/")}/_Mobile Navigator.md`, alias));
+      out.push(bulletPathLink(`${parts.join("/")}/${alias}.md`, alias));
     } else {
       out.push(bulletLink(parentMocName));
     }
   }
-  const folderLinks = node.childFolders.map((c) => bulletPathLink(c.mocPath ?? (node.absPath ? `${node.absPath}/${c.name}/_Mobile Navigator.md` : `${c.name}/_Mobile Navigator.md`), c.name));
+  const folderLinks = node.childFolders.map((c) => bulletPathLink(c.mocPath ?? (node.absPath ? `${node.absPath}/${c.name}/${c.name}.md` : `${c.name}/${c.name}.md`), c.name));
   if (folderLinks.length > 0) {
     out.push("");
     out.push(navigatorText(language, "childFoldersHeading"));
@@ -941,7 +937,7 @@ function parentNavigatorForNode(node, settings) {
     parts.pop();
     const alias = parts[parts.length - 1];
     return {
-      path: settings.mobileFolderPages?.[parts.join("/")] || `${parts.join("/")}/_Mobile Navigator.md`,
+      path: `${parts.join("/")}/${alias}.md`,
       alias
     };
   }
@@ -2014,7 +2010,7 @@ var AutoMocNavigatorPlugin = class extends import_obsidian5.Plugin {
     const scan = scanVault(this.app.vault, this.settings, this.app.metadataCache, managedPaths);
     this.lastScan = scan;
     const homePath = computeHomePath(this.settings);
-    const validMocs = new Set([...collectAllMocPaths(scan, homePath), ...Object.values(this.settings.mobileViews || {})]);
+    const validMocs = new Set(collectAllMocPaths(scan, homePath));
     const managedFiles = collectManagedNavigatorFiles(this.app.vault, this.app.metadataCache, managedPaths);
     const orphans = [];
     for (const file of managedFiles) {

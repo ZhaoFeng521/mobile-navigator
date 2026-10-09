@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+exports.run=async(page,outDir)=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone');plugin.settings.autoRebuild=false;plugin.settings.workbenchEnabled=true;plugin.settings.mobileChrome='floating';await plugin.initializeVault();await plugin.openCards();});
+ const nav=()=>page.getByRole('navigation',{name:'主要导航'}).filter({visible:true});
+ const settled=async()=>{await nav().waitFor();await page.waitForTimeout(700);};await settled();
+ assert.equal(await nav().getByRole('button').count(),3);
+ assert.equal(await page.locator('.nc-bottom-nav,.nc-landscape-nav').count(),0);
+ const order=await page.evaluate(()=>{const p=app.workspace.activeLeaf.view.containerEl.querySelector('.nc-page');return p.firstElementChild.classList.contains('nc-top-navigation');});assert.ok(order);
+ await nav().getByRole('button',{name:'笔记',exact:true}).click();await settled();assert.equal(await nav().getByRole('button',{name:'笔记',exact:true}).getAttribute('aria-current'),'page');
+ await nav().getByRole('button',{name:'收藏',exact:true}).click();await settled();assert.equal(await nav().getByRole('button',{name:'收藏',exact:true}).getAttribute('aria-current'),'page');
+ await nav().getByRole('button',{name:'首页',exact:true}).click();await settled();
+ await page.evaluate(()=>{const bar=document.createElement('div');bar.className='mobile-navbar';bar.style.cssText='position:fixed;bottom:20px;left:12px;right:12px;height:54px;border-radius:27px;background:var(--background-secondary);border:1px solid var(--background-modifier-border);display:flex;align-items:center;justify-content:space-around;z-index:41';bar.innerHTML='<span>‹</span><span>›</span><span>⌕</span><span>＋</span><span>▢</span><span>☰</span>';document.body.append(bar);app.workspace.emit('layout-change');});await page.waitForTimeout(750);
+ const geometry=()=>page.evaluate(()=>({fab:(()=>{const r=document.querySelector('.nc-note-fab:not([hidden])').getBoundingClientRect();return {top:r.top,bottom:r.bottom,right:r.right};})(),bar:document.querySelector('.mobile-navbar').getBoundingClientRect().top}));
+ const fixed=await geometry();assert.equal(fixed.bar-fixed.fab.bottom,12);
+ await page.screenshot({path:outDir+'/top-navigation-native-bar.png',fullPage:false});
+ await page.evaluate(()=>document.querySelector('.mobile-navbar').style.transform='translateY(-40px)');await page.waitForTimeout(750);
+ const floating=await geometry();assert.equal(fixed.fab.top-floating.fab.top,40);assert.equal(floating.bar-floating.fab.bottom,12);
+ await page.screenshot({path:outDir+'/top-navigation-floating-bar.png',fullPage:false});
+ await page.evaluate(()=>document.querySelector('.mobile-navbar').style.display='none');await page.waitForTimeout(750);assert.equal((await geometry()).fab.bottom,828);
+ await page.evaluate(()=>document.querySelector('.mobile-navbar').style.display='flex');await page.waitForTimeout(750);const restored=await geometry();assert.equal(restored.bar-restored.fab.bottom,12);
+ await page.locator('.nc-note-fab:not([hidden])').click();assert.ok(await page.locator('.nc-creation-modal').isVisible());
+ await page.locator('.nc-creation-modal').getByRole('button',{name:'取消',exact:true}).click();
+ await page.evaluate(()=>plugin.openOrdinaryFile(app.vault.getAbstractFileByPath('科研/概述.md')));await page.waitForTimeout(350);assert.equal(await page.locator('.nc-note-fab:not([hidden])').count(),0);
+ return {passed:true,cases:['1.2.0 top Home/Notes/Favorites navigation and selected state','creation button follows fixed/floating navbar, clears hidden navbar, opens creation and cleans up on ordinary notes'],previewDirectory:outDir};
+};
