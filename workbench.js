@@ -2,7 +2,7 @@
 const { Modal, Notice, Setting, TFile, TFolder, setIcon } = require("obsidian");
 const DIARY_TEMPLATE = "---\ntype: daily\ndate: {{date}}\n---\n# {{date}} {{weekday}}\n\n## 今日计划\n\n- [ ] \n\n## 今日记录\n\n\n## 今日回顾\n\n";
 const MODULES = [["shortcuts", "快捷入口"], ["plugins", "插件快捷入口"]];
-const VIEWS = { notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" };
+const VIEWS = { folders: "所有文件夹", notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" };
 const ICONS = ["calendar-days", "check-square", "columns-3", "layout-dashboard", "file-text", "folder", "star", "zap"];
 const SHORTCUTS = [["tagged", "颜色标记"], ["random", "随机回顾"]];
 const CONFIG = { modules: ["自定义工作台", "workbenchModules"], shortcuts: ["快捷入口自定义", "workbenchFolders"], folders: ["常用目录", "workbenchFolders"], pinned: ["置顶笔记", "workbenchPinned"], plugins: ["插件快捷入口", "workbenchCommands"] };
@@ -32,8 +32,9 @@ function stamp(date) {
   return { date: day, time: `${pad(date.getHours())}:${pad(date.getMinutes())}`, filenameTime: `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`, weekday: ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][date.getDay()] };
 }
 function modalLayout(modal, title) {
+  modal.modalEl.classList.add("nc-sheet");const close=modal.modalEl.querySelector(".modal-close-button")||action(modal.modalEl,"","x",()=>modal.close(),"nc-sheet-close");close.setAttribute("aria-label","关闭");el(modal.modalEl,"div","nc-sheet-handle");
   modal.titleEl.textContent = title;
-  modal.modalEl.classList.add("nc-workbench-modal"); modal.contentEl.classList.add("nc-wb-modal-content");
+  modal.modalEl.classList.add("nc-workbench-modal","nc-sheet"); modal.contentEl.classList.add("nc-wb-modal-content");
   modal.modalEl.setAttribute("role", "dialog"); modal.modalEl.setAttribute("aria-label", title);
 }
 class SearchPicker extends Modal {

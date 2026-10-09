@@ -4,7 +4,7 @@ exports.run=async(page,outDir)=>{
  await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone');plugin.settings.autoRebuild=false;plugin.settings.workbenchEnabled=true;plugin.settings.mobileChrome='floating';await plugin.initializeVault();await plugin.openCards();});
  const nav=()=>page.getByRole('navigation',{name:'主要导航'}).filter({visible:true});
  const settled=async()=>{await nav().waitFor();await page.waitForTimeout(700);};await settled();
- assert.equal(await nav().getByRole('button').count(),3);
+ assert.equal(await nav().getByRole('button',{name:/^(首页|笔记|收藏)$/}).count(),3);
  assert.equal(await page.locator('.nc-bottom-nav,.nc-landscape-nav').count(),0);
  const order=await page.evaluate(()=>{const p=app.workspace.activeLeaf.view.containerEl.querySelector('.nc-page');return p.firstElementChild.classList.contains('nc-top-navigation');});assert.ok(order);
  await nav().getByRole('button',{name:'笔记',exact:true}).click();await settled();assert.equal(await nav().getByRole('button',{name:'笔记',exact:true}).getAttribute('aria-current'),'page');

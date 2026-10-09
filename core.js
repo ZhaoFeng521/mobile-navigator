@@ -2015,6 +2015,7 @@ var AutoMocNavigatorPlugin = class extends import_obsidian5.Plugin {
     const orphans = [];
     for (const file of managedFiles) {
       const m = file.path;
+      if ((this.settings.savedFilterPaths||[]).includes(m) || m.startsWith("_Mobile Navigator/筛选文件夹/")) continue;
       if (m === homePath || validMocs.has(m))
         continue;
       const af = this.app.vault.getAbstractFileByPath(m);

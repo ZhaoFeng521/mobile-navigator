@@ -265,12 +265,20 @@ function button(parent, label, icon, callback, className = "") {
 }
 
 // HTML popovers allow a single row of actual color swatches on desktop and mobile.
+function sheet(modal) {
+  modal.modalEl.classList.add("nc-sheet");
+  element(modal.modalEl,"div","nc-sheet-handle");
+  const close=modal.modalEl.querySelector(".modal-close-button")||button(modal.modalEl,"关闭","x",()=>modal.close(),"nc-sheet-close");close.setAttribute("aria-label","关闭");
+  close.querySelector(".nc-button-label")?.remove();
+}
 class CardsPopover {
   constructor(plugin, anchor, label, event = null) {
     plugin.popover?.close(false);
     this.plugin = plugin; this.anchor = anchor;
     this.doc = anchor?.ownerDocument || event?.target?.ownerDocument || document;
-    this.el = element(this.doc.body, "div", "nc-popover");
+    this.backdrop=element(this.doc.body,"div","nc-sheet-backdrop");
+    this.el = element(this.doc.body, "div", "nc-popover nc-sheet-popover");
+    element(this.el,"div","nc-sheet-handle");const heading=element(this.el,"div","nc-sheet-heading");element(heading,"strong","",label);button(heading,"关闭","x",()=>this.close(true),"nc-sheet-close").querySelector(".nc-button-label")?.remove();
     applyAppearance(this.el, plugin.settings);
     applyDeviceProfile(this.el, plugin.app);
     this.el.setAttribute("role", "dialog"); this.el.setAttribute("aria-label", label);
@@ -307,7 +315,7 @@ class CardsPopover {
     clear.removeAttribute("title"); clear.querySelector(".nc-button-label").remove();
   }
   show() {
-    const win = this.doc.defaultView, rect = this.anchor?.getBoundingClientRect();
+    const win = this.doc.defaultView, rect = null;
     const x = rect?.left ?? this.event?.clientX ?? 8, y = rect?.bottom ?? this.event?.clientY ?? 8;
     const bounds = this.el.getBoundingClientRect();
     const top = y + bounds.height + 8 > win.innerHeight ? (rect?.top ?? y) - bounds.height - 4 : y + 4;
@@ -332,12 +340,13 @@ class CardsPopover {
     for (let node = this.anchor || this.event?.target; node; node = node.parentNode) scrollPositions.set(node, [node.scrollLeft || 0, node.scrollTop || 0]);
     scrollPositions.set(this.doc, [win.scrollX, win.scrollY]);
     this.scroll = event => {
+      if(this.el.classList.contains("nc-sheet-popover"))return;
       if (this.el.contains(event.target)) return;
       const previous = scrollPositions.get(event.target), current = event.target === this.doc ? [win.scrollX, win.scrollY] : [event.target.scrollLeft || 0, event.target.scrollTop || 0];
       if (previous && previous[0] === current[0] && previous[1] === current[1]) return;
       this.close(false);
     };
-    this.resize = () => this.close(false);
+    this.resize = () => {};
     this.doc.addEventListener("pointerdown", this.outside, true);
     this.doc.addEventListener("focusin", this.outside, true);
     this.doc.addEventListener("keydown", this.key, true);
@@ -351,7 +360,7 @@ class CardsPopover {
     this.doc.removeEventListener("keydown", this.key, true);
     this.doc.removeEventListener("scroll", this.scroll, true);
     this.doc.defaultView.removeEventListener("resize", this.resize);
-    this.el.remove(); this.anchor?.setAttribute("aria-expanded", "false");
+    this.backdrop?.remove();this.el.remove(); this.anchor?.setAttribute("aria-expanded", "false");
     if (this.plugin.popover === this) this.plugin.popover = null;
     if (restoreFocus && this.anchor?.isConnected) this.anchor.focus({ preventScroll: true });
   }
@@ -359,7 +368,7 @@ class CardsPopover {
 
 class DeletePagesModal extends Modal {
   constructor(plugin, files, resolve) {
-    super(plugin.app);
+    super(plugin.app); sheet(this);
     this.plugin = plugin;
     this.files = files;
     this.resolve = resolve;
@@ -385,7 +394,7 @@ class DeletePagesModal extends Modal {
 }
 
 class ReinitializeModal extends Modal {
-  constructor(app, resolve) { super(app); this.resolve = resolve; this.confirmed = false; }
+  constructor(app, resolve) { super(app); sheet(this); this.resolve = resolve; this.confirmed = false; }
   onOpen() {
     this.titleEl.textContent = "重新生成全部导航页";
     element(this.contentEl, "p", "", "重新生成会用当前模板替换所有托管导航页，包括你在目录说明中写的内容。仅更新目录链接时，请使用“更新导航页”。");
@@ -474,7 +483,7 @@ class CreationProperties {
 
 class CreateItemModal extends Modal {
   constructor(plugin, kind, folderPath, leaf = null, now = new Date()) {
-    super(plugin.app);
+    super(plugin.app); sheet(this);
     this.plugin = plugin;
     this.kind = kind;
     this.folderPath = folderPath;
@@ -553,7 +562,7 @@ function enhance(BasePlugin, core) {
     }
   }
   class PluginUpdateModal extends Modal {
-    constructor(plugin) { super(plugin.app); this.plugin = plugin; this.busy = false; this.closed = false; this.finished = false; this.candidate = null; }
+    constructor(plugin) { super(plugin.app); sheet(this); this.plugin = plugin; this.busy = false; this.closed = false; this.finished = false; this.candidate = null; }
     onOpen() {
       this.titleEl.textContent = "插件更新"; this.modalEl.addClass("nc-update-modal");
       this.versions = element(this.contentEl, "p", "nc-update-versions", `当前版本 ${this.plugin.manifest.version}`);
@@ -616,7 +625,7 @@ function enhance(BasePlugin, core) {
   }
 
   class RenameFolderModal extends Modal {
-    constructor(plugin, folder) { super(plugin.app); this.plugin = plugin; this.folder = folder; this.renaming = false; }
+    constructor(plugin, folder) { super(plugin.app); sheet(this); this.plugin = plugin; this.folder = folder; this.renaming = false; }
     onOpen() {
       this.titleEl.textContent = "重命名文件夹";
       element(this.contentEl, "p", "setting-item-description", this.folder.path);
@@ -644,7 +653,7 @@ function enhance(BasePlugin, core) {
 
   class MoveItemModal extends Modal {
     constructor(plugin, file, operation = "move", block = null) {
-      super(plugin.app);
+      super(plugin.app); sheet(this);
       this.plugin = plugin; this.items = Array.isArray(file) ? file : [file]; this.batch = Array.isArray(file);
       this.file = this.items[0]; this.operation = operation; this.block = block; this.targetPath = ""; this.moving = false;
     }
@@ -736,7 +745,7 @@ function enhance(BasePlugin, core) {
   }
 
   class DeleteFileModal extends Modal {
-    constructor(plugin, file) { super(plugin.app); this.plugin = plugin; this.file = file; this.deleting = false; }
+    constructor(plugin, file) { super(plugin.app); sheet(this); this.plugin = plugin; this.file = file; this.deleting = false; }
     onOpen() {
       this.titleEl.textContent = "删除文件";
       element(this.contentEl, "p", "", `将 ${this.file.path} 移入笔记库的 .trash 回收站。`);
@@ -1081,6 +1090,7 @@ function enhance(BasePlugin, core) {
         const item=button(nav,label,icon,()=>id==="home"?this.goTo(""):service.openView(id,leaf),"nc-top-navigation-item");
         if(id===current)item.setAttribute("aria-current","page");
       }
+      if(!this.navigationView && !this.folderPath){const settings=page.querySelector(".nc-home-settings");if(settings){nav.append(settings);nav.classList.add("nc-home-navigation");}}
       // Mount outside Markdown's transformed/scrolling ancestors. The native
       // navbar rectangle is the anchor, including its floating translation.
       const create=button(doc.body,"新建笔记","plus",()=>this.plugin.showCreation("note",this.folderPath,leaf),"nc-note-fab");
@@ -1308,7 +1318,7 @@ function enhance(BasePlugin, core) {
       if (this.navigationView && !parts.length) {
         const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", "分类导航");
         button(crumbs, "首页", null, () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
-        element(crumbs, "span", "nc-view-title", ({ notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
+        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
         return;
       }
       if (!parts.length) return;
@@ -1393,6 +1403,7 @@ function enhance(BasePlugin, core) {
       this.clearItemGestures();
       this.clearFilePreviews();
       root.empty();
+      if(this.navigationView === "filtered") this.filterPage=await this.plugin.savedFilters.read(this.sourcePath);
       const isWorkbench = !this.navigationView && this.folderPath === "" && this.plugin.settings.workbenchEnabled;
       const utilityView = ["calendar","reading","tasks","tags"].includes(this.navigationView);
       root.classList.toggle("nc-workbench-shell", isWorkbench);
@@ -1435,7 +1446,8 @@ function enhance(BasePlugin, core) {
       display.title = `${currentView[1]} · ${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
       button(actions, "新建文件夹", "folder-plus", () => this.plugin.showCreation("folder",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-folder-button");
       button(actions, "新建笔记", "file-plus", () => this.plugin.showCreation("note",this.folderPath,this.plugin.leafForElement(this.contentEl)), "nc-icon-button nc-create-note-button");
-      const settings = button(actions, "导航设置", isWorkbench ? "settings" : "ellipsis", event => this.plugin.showSettingsMenu(event.currentTarget, this), "nc-icon-button nc-home-settings");
+      if(this.navigationView === "filtered") button(actions,"编辑筛选","filter",()=>this.plugin.savedFilters.open(this,this.filterPage),"nc-icon-button nc-edit-filter");
+      const settings = button(actions, "导航设置", "ellipsis", event => this.plugin.showSettingsMenu(event.currentTarget, this), "nc-icon-button nc-home-settings");
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
       const breadcrumbs = page.querySelector(":scope > .nc-breadcrumbs");
@@ -1476,11 +1488,14 @@ function enhance(BasePlugin, core) {
         if (this.homeState) for (const key of ["query", "quickFilter", "searchOpen", "homeBrowse"]) this.homeState[key] = this[key];
         const query = this.query.trim().toLocaleLowerCase();
         const dashboard = !this.navigationView && this.folderPath === "" && this.plugin.settings.workbenchEnabled && !this.homeBrowse && this.quickFilter === "all" && !query;
-        const selected = this.filteredNode(scan, node, now);
+        let selected = this.filteredNode(scan, node, now);
+        this.plugin.lastFilterScan=scan;
+        if(this.navigationView === "folders")selected={...node,childFolders:node.childFolders.filter(f=>f.absPath!=="_Mobile Navigator"),directNotes:[]};
+        if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error("筛选页面格式无效");selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
         if (this.plugin.settings.sortBy === "created") {
           await Promise.all(selected.childFolders.map(async folder => { folder.createdTime = await this.plugin.folderCreationTime(folder.absPath); }));
         }
-        const dashboardModel = dashboard || ["reading","tasks","tags"].includes(this.navigationView) ? await this.plugin.workbench.prepare(scan) : null;
+        const dashboardModel = ["reading","tasks","tags"].includes(this.navigationView) ? await this.plugin.workbench.prepare(scan) : null;
         if (!dashboard && !utilityView) await this.plugin.prepareNotePreviews(selected.directNotes.filter(file => !query || this.noteTitle(file).toLocaleLowerCase().includes(query)));
         if (version !== this.renderVersion || filterVersion !== this.filterVersion) return;
         this.clearItemGestures();
@@ -1489,7 +1504,7 @@ function enhance(BasePlugin, core) {
         this.selectableItems.clear();
         this.homeWidgetsCleanup?.();
         content.replaceChildren();
-        quickBar.hidden = dashboard;
+        quickBar.hidden = dashboard || this.navigationView === "filtered" || this.navigationView === "folders";
         if (utilityView) {
           quickBar.hidden = true;
           if(this.navigationView === "calendar") this.plugin.workbench.calendar.render(this,content,this.plugin.workbench.visible(scan).notes);
@@ -1498,7 +1513,7 @@ function enhance(BasePlugin, core) {
           quickBar.hidden = true; await this.plugin.workbench.renderFavorites(this,content,scan,query,filterVersion);
         } else if (dashboard) {
           this.workbenchCreateNote = () => this.plugin.showCreation("note","",this.plugin.leafForElement(this.contentEl));
-          await this.plugin.workbench.render(this, content, scan, value => this.plugin.workbench.openView(value, this.plugin.leafForElement(this.contentEl)), dashboardModel);
+          await this.plugin.savedFilters.renderHome(this,content,scan);
         } else {
           let browser = content;
           if (this.plugin.settings.skin === "cabinet") {
@@ -1910,6 +1925,7 @@ function enhance(BasePlugin, core) {
       this.settingsSaveQueue = Promise.resolve();
       this.updater = new core.GithubUpdater(this);
       this.workbench = new core.WorkbenchService(this, core);
+      this.savedFilters = new core.SavedFilters(this,core.FilterService);
       this.filePreviewService = new core.FilePreviewService(this);
       this.colorStyleEl = null;
       this.popover = null;
@@ -2131,7 +2147,7 @@ function enhance(BasePlugin, core) {
         const managed = this.managedPaths.has(ctx.sourcePath) || await this.ensureManagedNavigator(ctx.sourcePath);
         if (!managed || this.cardsUnloaded) return;
         if (!this.settings.cardNavigation) { el.style.display = "none"; return; }
-        const navigationView = source.match(/^view: (all|recent|md|pdf|canvas|tagged|red|yellow|blue|notes|search|favorites|calendar|reading|tasks|tags)\s*$/m)?.[1] || "";
+        const navigationView = source.match(/^view: (all|recent|md|pdf|canvas|tagged|red|yellow|blue|notes|search|favorites|calendar|reading|tasks|tags|filtered|folders)\s*$/m)?.[1] || "";
         const block = new CardsBlock(el, this, ctx.sourcePath, navigationView);
         ctx.addChild(block);
         // Let native Markdown measure the completed cards, not the empty shell.
@@ -2429,6 +2445,7 @@ function enhance(BasePlugin, core) {
     }
     migrateItemColors(oldPath, newPath) {
       this.workbench.migrate(oldPath, newPath);
+      this.savedFilters.migrate(oldPath,newPath).catch(error=>new Notice(`筛选范围更新失败：${error.message}`));
       const matches = Object.entries(this.settings.itemColors).filter(([path]) => path === oldPath || path.startsWith(oldPath + "/"));
       if (!matches.length) return;
       for (const [path] of matches) delete this.settings.itemColors[path];
@@ -2670,12 +2687,8 @@ function enhance(BasePlugin, core) {
       menu.show();
     }
     async openPluginSettings() {
-      const settings = this.app.setting;
-      if (typeof settings?.open !== "function" || typeof settings?.openTabById !== "function") {
-        new Notice("请在 Obsidian 设置 → 第三方插件中打开“Mobile Navigator”设置。"); return;
-      }
-      await settings.open();
-      settings.openTabById(this.manifest.id);
+      const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent="Mobile Navigator 设置";modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label","Mobile Navigator 设置");
+      const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.onClose=()=>tab.updateAccess?.dispose();modal.open();
     }
     showPluginUpdate() { new PluginUpdateModal(this).open(); }
     showDisplayMenu(anchor) {
@@ -3049,6 +3062,7 @@ function enhance(BasePlugin, core) {
     }
     async writeManagedNavigatorPage(path, factory, options = {}) {
       if (this.cardsUnloaded || this.bulkDeleting) return { changed: false };
+      const existingFilter=await this.savedFilters.read(path);if(existingFilter)return {changed:false,skippedFilter:true};
       const result = await super.writeManagedNavigatorPage(path, factory, options);
       if (!result.skippedUnmanaged && this.app.vault.getAbstractFileByPath(path) instanceof TFile) {
         this.managedPaths.add(path);

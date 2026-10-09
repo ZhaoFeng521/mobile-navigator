@@ -1,10 +1,10 @@
 {
   "id": "navigator-cards",
   "name": "Mobile Navigator",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "minAppVersion": "1.4.0",
-  "description": "固定的轻量工作台：首页继续阅读、待办清单、标签漫游与笔记库统计，支持手机和平板电脑及笔记浏览管理。",
+  "description": "手机文件夹导航：首页收藏目录、标签和状态筛选文件夹，支持底部设置面板与 GitHub 更新。",
   "author": "ZhaoFeng",
   "isDesktopOnly": false,
-  "updatedAt": 1791299660188
+  "updatedAt": 1791542803803
 }

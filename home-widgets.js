@@ -172,7 +172,7 @@ class HomeWidgetsService {
     block.notifySizeChange();
   }
   showFiles(title,files,leaf) {
-    const modal=new Modal(this.app);modal.titleEl.textContent=title;modal.modalEl.classList.add("nc-workbench-modal","nc-fixed-tags-modal");this.plugin.applyAppearance(modal.modalEl);modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",title);
+    const modal=new Modal(this.app);modal.titleEl.textContent=title;modal.modalEl.classList.add("nc-workbench-modal","nc-fixed-tags-modal","nc-sheet");this.plugin.applyAppearance(modal.modalEl);modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",title);
     const tools=node(modal.contentEl,"div","nc-fixed-tag-tools");
     const searchRow=node(modal.contentEl,"div","nc-fixed-tag-search-row");searchRow.hidden=true;
     const input=node(searchRow,"input","nc-create-input");input.type="search";input.placeholder="搜索笔记名称或路径";input.setAttribute("aria-label","搜索标签笔记");
