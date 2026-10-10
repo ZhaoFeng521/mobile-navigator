@@ -11,6 +11,7 @@ exports.run = async page => {
   const modal=()=>page.locator('.nc-creation-modal:visible');
   const open=async kind=>{await page.evaluate(kind=>plugin.showCreation(kind,null,creationLeaf,new Date(2026,9,6,12,34,56)),kind);await modal().waitFor();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));assert.equal(await page.evaluate(()=>document.activeElement.matches('input,textarea,[contenteditable="true"]')),false,'Opening creation never focuses an editable field');};
   const choose=async path=>{
+    const advanced=modal().locator('.nc-creation-advanced');if(await advanced.count()){assert.equal(await advanced.getAttribute('open'),null,'Creation extra options start folded');assert.equal(await modal().locator('.nc-creation-choice-group').count(),2);await advanced.locator('summary').first().click();}
     await modal().getByRole('button',{name:'选择文件夹',exact:true}).click();
     const picker=page.locator('.nc-file-action-modal:visible');
     await picker.getByRole('searchbox',{name:'搜索目标文件夹'}).fill(path);
@@ -56,7 +57,7 @@ exports.run = async page => {
   await modal().getByRole('button',{name:'取消',exact:true}).click();
   for (const width of [390,768,1440]) {
     await page.setViewportSize({width,height:844});await page.evaluate(width=>{app.isMobile=width<1100;document.body.classList.toggle('is-mobile',app.isMobile);},width);
-    for (const kind of ['note','folder','quick','diary']) {await open(kind);assert.equal(await modal().getByRole('textbox',{name:kind==='quick'?'速记名称':'日记名称',exact:true}).count(),0);if(kind!=='folder'){await modal().getByRole('textbox',{name:'标签',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'标签');}await modal().getByRole('button',{name:'取消',exact:true}).click();}
+    for (const kind of ['note','folder','quick','diary']) {await open(kind);assert.equal(await modal().getByRole('textbox',{name:kind==='quick'?'速记名称':'日记名称',exact:true}).count(),0);if(kind!=='folder'){await modal().getByRole('textbox',{name:'标签',exact:true}).click();assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'标签');}await modal().getByRole('button',{name:['quick','diary'].includes(kind)?'关闭':'取消',exact:true}).click();}
   }
   if (await page.evaluate(()=>typeof plugin.workbench.widgets.startEdit==='undefined')) return {passed:true,cases:['Folder picker browses/searches empty and nested folders for notes and new directories','Tag/status suggestions, custom properties and YAML preview precede creation; note/quick open source after metadata writes','Quick/diary have no title input: daily date, quick timestamp and same-time collision suffix; preserve source and existing diary','Creation opens without editable focus across phone/tablet/desktop; tags accept focus after a user click; duplicate and cancel remain safe']};
   await page.evaluate(async()=>{plugin.settings.homeLayoutSchema=3;plugin.settings.homeWidgetLayout=[{id:'tasks',width:'half',height:2},{id:'greeting',width:'half',height:1,breakBefore:true},{id:'stats',width:'half',height:1,breakBefore:true}];plugin.workbench.widgets.normalize();await plugin.openCards('',false,creationLeaf);});

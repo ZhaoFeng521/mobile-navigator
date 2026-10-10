@@ -1,6 +1,6 @@
 "use strict";
 const { requestUrl, requireApiVersion } = require("obsidian");
-const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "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" });
+const BUILTIN_READ_CREDENTIAL = Object.freeze({ repository: "ZhaoFeng521/mobile-navigator", token: "" });
 const FILES = ["main.js", "styles.css", "manifest.json"];
 const VERSION = /^(?:v)?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 function versionParts(value) {
@@ -81,7 +81,7 @@ class GithubUpdater {
   }
   builtInCredential() {
     const value = this.builtinCredential;
-    return value?.repository?.toLowerCase() === repositoryName(this.plugin.settings.updateRepository).toLowerCase() ? {...value,activatedAt:null} : null;
+    return value?.token?.trim() && value?.repository?.toLowerCase() === repositoryName(this.plugin.settings.updateRepository).toLowerCase() ? {...value,activatedAt:null} : null;
   }
   async credential() {
     if (!this.credentialPromise) this.credentialPromise = (async () => {

@@ -17,3 +17,10 @@
 更新仓库：https://github.com/ZhaoFeng521/mobile-navigator
 
 开发：`node build.cjs`；`npm test`；`npm run test:ui`。
+
+
+## 1.2.5 设备布局
+
+电脑、iPad 和 Android 平板自动使用桌面布局；iPhone 和 Android 手机保留移动布局。设备判断不依赖窗口宽度，平板分屏不会切换为手机界面。桌面排列共用移动端的首页、收藏、筛选文件夹与创建流程，不额外重复 Obsidian 原生左侧导航。升级不会重置笔记、筛选或设置。
+
+私有仓库更新需要在设备上保存 GitHub 认证；发布包不包含令牌和个人配置。

@@ -4,7 +4,7 @@
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "navigator-cards-view";
-const DEFAULTS = { showEmptyFolders: true, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
+const DEFAULTS = { showEmptyFolders: false, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
 const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
 const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["cabinet", "方格资料柜"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
 const COLOR_STYLES = [["theme", "跟随 Obsidian"], ["sage", "雾绿"], ["lavender", "柔紫"], ["sand", "暖纸"], ["blue", "雾蓝"]];
@@ -406,24 +406,30 @@ class ReinitializeModal extends Modal {
 }
 
 class CreationProperties {
-  constructor(plugin, container) {
+  constructor(plugin, container, compact = false) {
     this.plugin = plugin;
     this.container = element(container, "div", "nc-creation-properties");
-    element(this.container, "h3", "", "笔记属性");
+    this.compact=compact;
+    if(!compact)element(this.container, "h3", "", "笔记属性");
     this.fields = {};
     this.suggestions = {};
     this.rows = [];
     for (const [key, label] of [["tags", "标签"], ["status", "状态"]]) {
-      const field = element(this.container, "label", "nc-creation-field", label);
+      const group=compact?element(this.container,"section","nc-creation-choice-group"):this.container;
+      const field = element(group, "label", "nc-creation-field", label);
       const input = this.fields[key] = element(field, "input", "nc-create-input");
       input.placeholder = key === "tags" ? "输入标签，空格或逗号分隔" : "输入或选择状态";
       input.setAttribute("aria-label", label);
-      this.suggestions[key] = element(this.container, "div", "nc-creation-suggestions");
+      this.suggestions[key] = element(group, "div", "nc-creation-suggestions");
       input.addEventListener("input", () => { this.suggest(key); this.preview(); });
     }
-    this.custom = element(this.container, "div", "nc-creation-custom");
-    button(this.container, "添加属性", "plus", () => this.addRow());
-    this.previewEl = element(this.container, "pre", "nc-creation-preview");
+    let extraParent=this.container;
+    if(compact){this.advanced=element(this.container,"details","nc-creation-advanced");const summary=element(this.advanced,"summary", "", "更多选项");element(summary,"span","nc-creation-advanced-hint","位置 · 属性");extraParent=element(this.advanced,"div","nc-creation-advanced-body");this.extraParent=extraParent;}
+    this.custom = element(extraParent, "div", "nc-creation-custom");
+    button(extraParent, "添加属性", "plus", () => this.addRow());
+    let previewParent=this.container;
+    if(compact){const preview=element(extraParent,"details","nc-creation-preview-details");element(preview,"summary","","查看属性预览");previewParent=preview;}
+    this.previewEl = element(previewParent, "pre", "nc-creation-preview");
     this.preview();
     this.load().catch(() => {});
   }
@@ -494,6 +500,7 @@ class CreateItemModal extends Modal {
     const label = this.kind === "folder" ? "文件夹" : this.kind === "diary" ? "日记" : this.kind === "quick" ? "速记" : "笔记";
     this.titleEl.textContent = `新建${label}`;
     this.modalEl.classList.add("nc-creation-modal");
+    const compact=["diary","quick","folder-note"].includes(this.kind);if(compact)this.modalEl.classList.add("nc-creation-light");
     applyAppearance(this.modalEl, this.plugin.settings);
     const location = element(this.contentEl, "div", "nc-creation-location");
     this.location = element(location, "span", "setting-item-description", `位置：${this.folderPath || "根目录"}`);
@@ -507,16 +514,17 @@ class CreateItemModal extends Modal {
         if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); this.submit(); }
       });
     } else {
-      element(this.contentEl, "p", "setting-item-description", this.kind === "diary"
+      this.filenameHint=element(this.contentEl, "p", "setting-item-description nc-creation-filename", this.kind === "diary"
         ? `文件名：${this.plugin.creationDate(this.now)}.md`
         : "速记按日期和时间自动命名。");
     }
-    if (this.kind === "diary") element(this.contentEl, "p", "setting-item-description", "属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。");
-    if (this.kind !== "folder") this.properties = new CreationProperties(this.plugin, this.contentEl);
+    if (this.kind === "diary") this.diaryHint=element(this.contentEl, "p", "setting-item-description", "属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。");
+    if (this.kind !== "folder") this.properties = new CreationProperties(this.plugin, this.contentEl,compact);
+    if(compact){this.properties.extraParent.prepend(location);if(this.diaryHint)this.properties.extraParent.append(this.diaryHint);}
     this.errorEl = element(this.contentEl, "p", "nc-create-error");
     this.errorEl.setAttribute("role", "alert");
     const actions = element(this.contentEl, "div", "nc-modal-actions");
-    button(actions, "取消", null, () => this.close());
+    if(compact){actions.classList.add("nc-creation-light-footer");actions.append(this.filenameHint);}else button(actions, "取消", null, () => this.close());
     this.createButton = button(actions, "创建", null, () => this.submit(), "mod-cta");
     // Focus the dialog, not a text field: mobile users see the entire form
     // before choosing to type, without opening the software keyboard.
@@ -531,7 +539,7 @@ class CreateItemModal extends Modal {
     try {
       const properties = this.properties?.get() || {};
       if (this.kind === "diary") await this.plugin.workbench.diary(this.now, this.leaf, { folder: this.folderPath, properties });
-      else if (this.kind === "quick") await this.plugin.workbench.quickNote(this.leaf, this.now, { folder: this.folderPath, properties });
+      else if (this.kind === "quick" || this.kind === "folder-note") await this.plugin.workbench.quickNote(this.leaf, this.now, { folder: this.folderPath, properties });
       else await this.plugin.createItem(this.kind, this.folderPath, this.input.value, properties, this.leaf);
       this.close();
     } catch (error) {
@@ -545,18 +553,25 @@ class CreateItemModal extends Modal {
 }
 
 class DisplayOptionsModal extends Modal {
-  constructor(plugin){super(plugin.app);this.plugin=plugin;this.draft={folderLayout:plugin.settings.folderLayout,iconSize:plugin.settings.iconSize,cardSize:plugin.settings.cardSize,sortBy:plugin.settings.sortBy,sortDirection:plugin.settings.sortDirection};sheet(this);}
+  constructor(plugin,sorting=false){super(plugin.app);this.plugin=plugin;this.sorting=sorting;this.draft=sorting?{sortBy:plugin.settings.sortBy,sortDirection:plugin.settings.sortDirection}:{folderLayout:plugin.settings.folderLayout,iconSize:plugin.settings.iconSize,cardSize:plugin.settings.cardSize};sheet(this);}
   onOpen(){
-    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label","显示方式");this.titleEl.textContent="显示方式";
-    const group=(label,choices,key,icons=false)=>{const wrap=element(this.contentEl,"div","nc-display-group");if(!icons)element(wrap,"span","nc-display-caption",label);const options=element(wrap,"div",icons?"nc-display-tiles":"nc-display-segments");options.setAttribute("role","group");options.setAttribute("aria-label",label);const field=()=>typeof key==="function"?key():key;const update=()=>{for(const b of options.children)b.setAttribute("aria-pressed",String(this.draft[field()]===b.dataset.value));};for(const [id,text,icon]of choices){const b=button(options,text,icons?icon:null,()=>{this.draft[field()]=id;update();if(field()==="folderLayout")this.updateSize();});b.dataset.value=id;}update();return options;};
-    group("布局",[["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]],"folderLayout",true);
-    this.sizeOptions=group("项目大小",[["small","小"],["medium","中"],["large","大"]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");
-    group("排序",[["modified","修改时间"],["name","名称"],["created","创建时间"]],"sortBy");
-    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","","倒序 / 新到旧");this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label","倒序 / 新到旧");this.descending.checked=this.draft.sortDirection==="desc";
+    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label",this.sorting?"排序":"显示方式");this.titleEl.textContent=this.sorting?"排序":"显示方式";this.contentEl.classList.add("nc-display-content");
+    const group=(label,choices,key,icons=false)=>{const wrap=element(this.contentEl,"div","nc-display-group");if(!icons)element(wrap,"span","nc-display-caption",label);const options=element(wrap,"div",icons?"nc-display-tiles":"nc-display-segments");options.setAttribute("role","group");options.setAttribute("aria-label",label);const field=()=>typeof key==="function"?key():key;const update=()=>{for(const b of options.children)b.setAttribute("aria-pressed",String(this.draft[field()]===b.dataset.value));options.style.setProperty("--nc-selected-index",Math.max(0,choices.findIndex(([id])=>id===this.draft[field()])));};for(const [id,text,icon]of choices){const b=button(options,text,icons?icon:null,()=>{this.draft[field()]=id;update();if(field()==="folderLayout")this.updateSize();this.apply();});b.dataset.value=id;if(icons){const check=element(b,"span","nc-display-check");check.setAttribute("aria-hidden","true");setIcon(check,"check");}}update();return options;};
+    if(!this.sorting){group("布局",[["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]],"folderLayout",true);
+    this.sizeOptions=group("项目大小",[["small","小"],["medium","中"],["large","大"]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");}
+    if(this.sorting){group("排序",[["modified","修改时间"],["name","名称"],["created","创建时间"]],"sortBy");
+    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","","新到旧");this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label","倒序 / 新到旧");this.descending.checked=this.draft.sortDirection==="desc";this.descending.addEventListener("change",()=>{this.draft.sortDirection=this.descending.checked?"desc":"asc";this.apply();});}
     this.errorEl=element(this.contentEl,"p","nc-create-error");this.errorEl.setAttribute("role","alert");
-    const done=button(this.contentEl,"完成",null,async()=>{done.disabled=true;try{this.draft.sortDirection=this.descending.checked?"desc":"asc";Object.assign(this.plugin.settings,this.draft);await this.plugin.saveSettings();this.plugin.scheduleViewRefresh();this.close();}catch(e){this.errorEl.textContent=e.message;}finally{done.disabled=false;}},"nc-display-done mod-cta");this.updateSize();
+    if(!this.sorting)this.updateSize();
   }
-  updateSize(){const key=this.draft.folderLayout==="cards"?"cardSize":"iconSize";for(const b of this.sizeOptions.children)b.setAttribute("aria-pressed",String(b.dataset.value===this.draft[key]));}
+  apply(){
+    Object.assign(this.plugin.settings,this.draft);
+    this.plugin.scheduleViewRefresh();
+    this.errorEl.textContent="";
+    // Keep fast repeated choices in order; closing the sheet does not cancel saving.
+    this.saveQueue=(this.saveQueue||Promise.resolve()).then(()=>this.plugin.saveSettings()).catch(error=>{this.errorEl.textContent=`保存失败：${error.message}`;new Notice(`显示设置保存失败：${error.message}`);});
+  }
+  updateSize(){const key=this.draft.folderLayout==="cards"?"cardSize":"iconSize";for(const b of this.sizeOptions.children)b.setAttribute("aria-pressed",String(b.dataset.value===this.draft[key]));this.sizeOptions.style.setProperty("--nc-selected-index",Math.max(0,["small","medium","large"].indexOf(this.draft[key])));}
   onClose(){this.contentEl.empty();}
 }
 
@@ -919,7 +934,7 @@ function enhance(BasePlugin, core) {
         const value = Number(slider.value); updateTextSize(value);
         this.plugin.setTextSize(value).catch(error => new Notice(`文字大小保存失败：${error.message}`));
       });
-      new Setting(display).setName("显示文件夹导航 Markdown").setDesc("在文件列表中显示各文件夹的导航页；关闭则隐藏。主页始终显示。").addToggle(t => t.setValue(!this.plugin.settings.hideNavigatorFiles).onChange(async value => {
+      new Setting(display).setName("显示文件夹导航 Markdown").setDesc("在文件列表中显示各文件夹的导航页；关闭则隐藏，包括主页导航文件。").addToggle(t => t.setValue(!this.plugin.settings.hideNavigatorFiles).onChange(async value => {
         this.plugin.settings.hideNavigatorFiles = !value; this.plugin.updateHiddenFileStyles(); await this.plugin.saveSettings();
       }));
       take("pinMocToTop", display);
@@ -1091,25 +1106,83 @@ function enhance(BasePlugin, core) {
         this.workbenchMobileCleanup = null;
       };
     }
+    pageTitle() {
+      if(this.folderPath)return this.folderPath.split("/").filter(Boolean).at(-1);
+      return ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "所有文件", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView] || "首页";
+    }
+    async renderDesktopShell(page,header,quickBar,content,scan,searchRow,actions) {
+      page.classList.add('nc-desktop-page');page.style.width='100%';
+      const main=element(page,'main','nc-desktop-main');main.append(header,quickBar,this.selectionBar,content);
+      header.querySelector('.nc-directory-title')?.remove();header.querySelector('.nc-home-heading')?.remove();
+      const title=element(header,'div','nc-desktop-title');element(title,'h1','',this.pageTitle());element(title,'p','',this.folderPath?this.folderPath:this.navigationView==='filtered'?'按已保存的条件查看笔记':this.navigationView?'浏览与整理你的资料':'浏览文件、收藏与已保存的筛选文件夹');header.prepend(title);if(this.folderPath)title.querySelector('p').remove();
+      const categories=element(header,'nav','nc-desktop-categories');categories.setAttribute('aria-label','文件分类');
+      for(const [view,label]of [['home','首页'],['notes','所有文件'],['favorites','收藏'],['md','MD'],['pdf','PDF'],['canvas','Canvas']]){const b=button(categories,label,null,()=>view==='home'?this.goTo(''):this.plugin.workbench.openView(view,this.navigationLeaf),'nc-desktop-category');b.setAttribute('aria-current',view==='home'?!this.folderPath&&!this.navigationView?'page':'false':this.navigationView===view?'page':'false');}
+      button(categories,'导航设置','settings',()=>this.plugin.openPluginSettings(),'nc-desktop-preferences');
+      const top=header.querySelector('.nc-topbar');header.insertBefore(categories,top);const crumbs=top.querySelector('.nc-breadcrumbs');if(crumbs)header.insertBefore(crumbs,title);
+      top.classList.remove('nc-browser-pathbar');top.replaceChildren(searchRow,actions);
+      this.searchOpen=true;searchRow.hidden=false;searchRow.querySelector('button')?.remove();
+      const input=searchRow.querySelector('input');input.placeholder=this.folderPath?'搜索当前文件夹':this.navigationView==='filtered'?'搜索筛选结果':'搜索全部文件';input.setAttribute('aria-label',input.placeholder);setIcon(element(searchRow,'span','nc-desktop-search-icon'),'search');
+      actions.querySelector('.nc-search-toggle')?.remove();actions.querySelector('.nc-display-button')?.remove();
+      const layouts=element(actions,'div','nc-desktop-views');layouts.setAttribute('role','group');layouts.setAttribute('aria-label','显示方式');actions.prepend(layouts);
+      for(const [id,label,icon]of VIEW_LAYOUTS){const b=button(layouts,label,icon,()=>this.plugin.setFolderLayout(id),'nc-desktop-view');b.querySelector('.nc-button-label').remove();b.setAttribute('aria-pressed',String(this.plugin.settings.folderLayout===id));b.title=label;}
+      button(actions,'显示设置','sliders-horizontal',event=>this.plugin.showDisplayMenu(event.currentTarget),'nc-desktop-display-settings');
+      const sort=actions.querySelector('.nc-sort-button');sort.hidden=false;element(sort,'span','nc-button-label','排序');
+      const home=!this.folderPath&&!this.navigationView;
+      if(!home)button(actions,'新建文件夹','folder-plus',()=>this.plugin.showCreation('folder',this.folderPath,this.navigationLeaf),'nc-desktop-new-folder');
+      else button(actions,'新建日记','calendar-days',()=>this.plugin.showCreation('diary',null,this.navigationLeaf),'nc-desktop-new-folder');
+      button(actions,home?'新建速记':'新建笔记','plus',()=>this.plugin.showCreation(home?'quick':'folder-note',home?null:this.folderPath,this.navigationLeaf),'nc-desktop-create');
+      if(this.navigationView==='filtered'&&this.filterPage)button(actions,'编辑筛选','ellipsis',()=>this.plugin.savedFilters.open(this,this.filterPage),'nc-desktop-edit-filter');
+    }
+    async renderDesktopHome(content,scan,node,query) {
+      // Use the same entries, saved pages and actions as the phone homepage.
+      // Only desktop CSS changes their arrangement.
+      await this.plugin.savedFilters.renderHome(this,content,scan);
+    }
     bindBottomNav(page) {
       const preview=this.previewEl, doc=page.ownerDocument, win=doc.defaultView;
-      if (!preview) return;
+      const profile=deviceProfile(this.app,doc);
+      if (!preview || !profile.mobile || profile.tablet) return;
       const leaf=this.plugin.leafForElement(this.contentEl);
+      if (!leaf) return;
       // Mount outside Markdown's transformed/scrolling ancestors. The native
       // navbar rectangle is the anchor, including its floating translation.
-      const create=button(doc.body,"新建笔记","plus",()=>this.plugin.showCreation("note",this.folderPath,leaf),"nc-note-fab");
-      create.querySelector(".nc-button-label").remove();create.title="新建笔记";
-      let frame=null,until=0,disposed=false,trackedBar=null;
+      const home=!this.folderPath&&!this.navigationView;
+      const menu=element(doc.body,"div","nc-creation-menu");menu.hidden=true;
+      menu.setAttribute("role","group");menu.setAttribute("aria-label","新建快捷操作");menu.id=`nc-create-${Math.random().toString(36).slice(2)}`;
+      const backdrop=button(doc.body,"收起新建菜单",null,()=>setOpen(false),"nc-creation-menu-backdrop");backdrop.hidden=true;
+      const create=button(doc.body,"新建","plus",()=>setOpen(menu.hidden),"nc-note-fab");
+      create.querySelector(".nc-button-label").remove();create.title="新建";create.setAttribute("aria-expanded","false");create.setAttribute("aria-controls",menu.id);
+      const setOpen=open=>{menu.hidden=!open;backdrop.hidden=!open;create.classList.toggle("nc-fab-expanded",open);create.setAttribute("aria-expanded",String(open));create.setAttribute("aria-label",open?"收起新建菜单":"新建");create.title=open?"收起新建菜单":"新建";if(open)track();};
+      const choices=home?[["diary","新建日记","calendar-days"],["quick","新建速记","notebook-pen"]]:[["folder","新建文件夹","folder-plus"],["folder-note","新建笔记","file-plus"]];
+      for(const [kind,label,icon] of choices)button(menu,label,icon,()=>{setOpen(false);this.plugin.showCreation(kind,home?null:this.folderPath,leaf);},"nc-creation-menu-item");
+      const escape=event=>{if(event.key==="Escape"&&!menu.hidden){event.preventDefault();setOpen(false);create.focus({preventScroll:true});}};
+      doc.addEventListener("keydown",escape);
+      const homeTitle=element(doc.body,"h2","nc-native-home-title",this.pageTitle());if(homeTitle)homeTitle.hidden=true;
+      let frame=null,until=0,disposed=false,trackedBar=null,gesture=null,swiping=false;
+      const hideFloating=()=>{create.hidden=true;setOpen(false);homeTitle.hidden=true;};
+      const drawerVisible=()=>[...doc.querySelectorAll('.workspace-drawer')].some(el=>{
+        if(el.classList.contains('mod-left')&&this.app.workspace.leftSplit?.collapsed===false||el.classList.contains('mod-right')&&this.app.workspace.rightSplit?.collapsed===false)return true;
+        const r=el.getBoundingClientRect(),style=win.getComputedStyle(el);
+        return style.display!=="none"&&style.visibility!=="hidden"&&r.width>0&&r.height>0&&r.right>0&&r.left<win.innerWidth;
+      });
       const set=(key,value)=>{if(create.style.getPropertyValue(key)!==value)create.style.setProperty(key,value);};
       const sync=()=>{
         const r=preview.getBoundingClientRect();
-        create.hidden=!preview.isConnected||r.width===0||r.height===0||win.getComputedStyle(preview).display==="none"||this.app.workspace.activeLeaf!==leaf;
-        if(create.hidden)return;
+        create.hidden=!preview.isConnected||r.width===0||r.height===0||win.getComputedStyle(preview).display==="none"||this.app.workspace.activeLeaf!==leaf||swiping||drawerVisible();
+        if(create.hidden){setOpen(false);if(homeTitle)homeTitle.hidden=true;return;}
         const height=win.innerHeight, width=win.innerWidth;
         // Reserve space within plugin content only; never style native chrome.
         const nativeHeader=leaf.view.containerEl?.querySelector('.view-header');
         const h=nativeHeader?.getBoundingClientRect();
-        const gap=h&&h.width>0&&h.height>0&&win.getComputedStyle(nativeHeader).display!=='none'?Math.max(0,h.bottom-r.top):0;
+        const nativeHome=!!homeTitle&&deviceProfile(this.app,doc).mobile&&h?.width>0&&h?.height>0&&win.getComputedStyle(nativeHeader).display!=="none";
+        page.classList.toggle("nc-native-home",home&&!!nativeHome);page.classList.toggle("nc-native-folder",!home&&!!nativeHome);
+        if(homeTitle){homeTitle.hidden=!nativeHome;homeTitle.style.left=`${h?.left+h?.width/2}px`;homeTitle.style.top=`${h?.top+h?.height/2}px`;}
+
+        // Obsidian's floating header already reserves padding inside the
+        // reading view. Only compensate for overlap left at the content start,
+        // not at the outer preview edge; keep the calculation scroll-stable.
+        const contentTop=page.getBoundingClientRect().top+preview.scrollTop;
+        const gap=h&&h.width>0&&h.height>0&&win.getComputedStyle(nativeHeader).display!=='none'?Math.max(0,h.bottom-contentTop):0;
         const topGap=`${Math.min(gap,160)}px`;if(page.style.getPropertyValue("--nc-native-header-gap")!==topGap)page.style.setProperty("--nc-native-header-gap",topGap);
         const bar=[...doc.querySelectorAll(".mobile-navbar")].find(el=>{const b=el.getBoundingClientRect(),c=win.getComputedStyle(el);return b.width>0&&b.height>0&&b.top<height&&b.bottom>0&&c.display!=="none"&&c.visibility!=="hidden"&&Number(c.opacity)>0;});
         const observedBar=bar||doc.querySelector(".mobile-navbar");
@@ -1123,16 +1196,36 @@ function enhance(BasePlugin, core) {
         const rect=bar?.getBoundingClientRect();
         set("bottom",rect?`${Math.max(12,height-rect.top+12)}px`:"max(16px, env(safe-area-inset-bottom, 0px))");
         set("right",rect?`${Math.max(16,width-rect.right+8)}px`:"max(16px, env(safe-area-inset-right, 0px))");
+        const fabRect=create.getBoundingClientRect();menu.style.bottom=`${height-fabRect.top+14}px`;menu.style.right=`${width-fabRect.right}px`;
       };
       const tick=()=>{frame=null;if(disposed)return;sync();if(win.performance.now()<until)frame=win.requestAnimationFrame(tick);};
       const track=()=>{until=win.performance.now()+600;if(frame===null)frame=win.requestAnimationFrame(tick);};
       const resize=win.ResizeObserver?new win.ResizeObserver(track):null;resize?.observe(preview);
       const changes=new win.MutationObserver(track);changes.observe(doc.body,{attributes:true,attributeFilter:["class","style"]});
+      // Drawer transforms change on each swipe frame, before layout-change fires.
+      // Observe separately so navbar re-anchoring cannot disconnect this guard.
+      const drawers=new win.MutationObserver(()=>{sync();track();});
+      for(const drawer of doc.querySelectorAll('.workspace-drawer'))drawers.observe(drawer,{attributes:true,attributeFilter:["class","style"]});
+      const touchStart=event=>{
+        const t=event.touches[0];
+        if(event.touches.length!==1||!t||!preview.contains(event.target))return;
+        gesture={x:t.clientX,y:t.clientY};swiping=t.clientX<=24||t.clientX>=win.innerWidth-24;
+        if(swiping)hideFloating();
+      };
+      const touchMove=event=>{
+        const t=event.touches[0];if(!gesture||!t)return;
+        const dx=Math.abs(t.clientX-gesture.x),dy=Math.abs(t.clientY-gesture.y);
+        if(dx>8&&dx>dy){swiping=true;hideFloating();}
+      };
+      const touchEnd=()=>{gesture=null;swiping=false;sync();track();};
+      doc.addEventListener("touchstart",touchStart,{capture:true,passive:true});
+      doc.addEventListener("touchmove",touchMove,{capture:true,passive:true});
+      doc.addEventListener("touchend",touchEnd,true);doc.addEventListener("touchcancel",touchEnd,true);
       const nativeTop=leaf.view.containerEl?.querySelector(".view-header");if(nativeTop){changes.observe(nativeTop,{attributes:true,childList:true,subtree:true,attributeFilter:["class","style"]});resize?.observe(nativeTop);}
       doc.addEventListener("scroll",track,true);win.addEventListener("resize",track);win.visualViewport?.addEventListener("resize",track);
       const layout=this.app.workspace.on("layout-change",track),active=this.app.workspace.on("active-leaf-change",track);
       sync();track();
-      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);create.remove();this.bottomNavCleanup=null;};
+      this.bottomNavCleanup=()=>{disposed=true;if(frame!==null)win.cancelAnimationFrame(frame);resize?.disconnect();changes.disconnect();drawers.disconnect();doc.removeEventListener("touchstart",touchStart,true);doc.removeEventListener("touchmove",touchMove,true);doc.removeEventListener("touchend",touchEnd,true);doc.removeEventListener("touchcancel",touchEnd,true);doc.removeEventListener("scroll",track,true);win.removeEventListener("resize",track);win.visualViewport?.removeEventListener("resize",track);this.app.workspace.offref(layout);this.app.workspace.offref(active);doc.removeEventListener("keydown",escape);create.remove();menu.remove();backdrop.remove();homeTitle?.remove();page.classList.remove("nc-native-home","nc-native-folder");this.bottomNavCleanup=null;};
     }
     notifySizeChange() {
       const leaf = this.app.workspace.getLeavesOfType("markdown").find(leaf => leaf.view.containerEl?.contains(this.contentEl));
@@ -1284,9 +1377,11 @@ function enhance(BasePlugin, core) {
       };
     }
     async goTo(path) {
+      if (path && path === this.folderPath) return;
       if (!path) { this.homeBrowse = false; this.query = ""; this.quickFilter = "all"; this.plugin.homeStates.delete(this.plugin.leafForElement(this.contentEl)); }
       if (this.plugin.settings.colorFilter) await this.plugin.setColorFilter("");
-      return this.plugin.openCards(path, false, this.plugin.leafForElement(this.contentEl));
+      const ancestor = !!path && this.folderPath.startsWith(`${path}/`);
+      return this.plugin.openCards(path, false, this.plugin.leafForElement(this.contentEl), ancestor);
     }
     filteredNode(scan, node, now) {
       const filter = this.quickFilter;
@@ -1329,7 +1424,7 @@ function enhance(BasePlugin, core) {
       if (this.navigationView && !parts.length) {
         const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", "分类导航");
         button(crumbs, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
-        element(crumbs, "span", "nc-view-title", ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "所有文件", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView]);
+        element(crumbs, "span", "nc-view-title", this.pageTitle());
         return;
       }
       if (!parts.length) return;
@@ -1379,7 +1474,13 @@ function enhance(BasePlugin, core) {
       }
     }
     async render() {
-      if (this.navigationPositionCleanup) this.captureNavigationPosition();
+      if (this.navigationPositionCleanup) {
+        this.captureNavigationPosition();
+        // Refreshing layout or sorting keeps the viewport, rather than following
+        // an item that may move to the end of the newly ordered list.
+        const host=this.scrollHost();
+        if(host)this.navigationState={...this.navigationState,top:host.scrollTop,anchorPath:null,offset:0};
+      }
       this.navigationPositionCleanup?.();
       const version = ++this.renderVersion;
       let scan;
@@ -1421,6 +1522,7 @@ function enhance(BasePlugin, core) {
       this.previewEl?.classList.toggle("nc-workbench-document", isWorkbench);
       const page = element(root, "div", `nc-page nc-size-${this.plugin.settings.iconSize} nc-card-size-${this.plugin.settings.cardSize}${isWorkbench ? " nc-workbench-page" : ""}`);
       const profile = applyDeviceProfile(page, this.app);
+      const desktop = !profile.mobile || profile.tablet;
       page.dataset.ncHomeLayout = profile.tablet || !profile.mobile ? "landscape" : "mobile";
       if (isWorkbench) page.classList.add("nc-fixed-home");
       if (utilityView) page.classList.add("nc-utility-page");
@@ -1429,6 +1531,7 @@ function enhance(BasePlugin, core) {
       page.style.setProperty("--nc-text-scale", String(this.plugin.settings.textSize / 100));
       page.style.width = isWorkbench ? "100%" : `${this.plugin.settings.navigationWidth}%`;
       const header = element(page, "div", "nc-floating-header");
+      if(this.folderPath||this.navigationView)element(header,"h2","nc-directory-title",this.pageTitle());
       const top = element(header, "div", "nc-topbar");
       top.setAttribute("role", "toolbar"); top.setAttribute("aria-label", "导航工具栏");
       const heading = element(top, "div", "nc-home-heading");
@@ -1437,21 +1540,25 @@ function enhance(BasePlugin, core) {
       const actions = element(top, "div", "nc-top-actions");
       const searchToggle = button(actions, "搜索", "search", () => toggleSearch(!this.searchOpen), "nc-icon-button nc-search-toggle");
       const currentView = VIEW_LAYOUTS.find(([id]) => id === this.plugin.settings.folderLayout);
-      const display = button(actions, "排列", "layout-grid",
+      const display = button(actions, "显示方式", "layout-grid",
         event => this.plugin.showDisplayMenu(event.currentTarget), "nc-icon-button nc-display-button");
       display.querySelector(".nc-button-label").remove();
       display.setAttribute("aria-haspopup", "dialog");
       const order = this.plugin.settings.sortBy === "name"
         ? (this.plugin.settings.sortDirection === "asc" ? "A → Z" : "Z → A")
         : (this.plugin.settings.sortDirection === "desc" ? "新 → 旧" : "旧 → 新");
-      display.title = `${currentView[1]} · ${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
-      const settings = button(actions, "导航设置", "ellipsis", event => this.plugin.showSettingsMenu(event.currentTarget, this), "nc-icon-button nc-home-settings");
+      display.title = currentView[1];
+      const settings = button(actions, "排序", "arrow-down-wide-narrow", event => this.plugin.showDisplayMenu(event.currentTarget,true), "nc-icon-button nc-sort-button");settings.querySelector(".nc-button-label").remove();settings.title=`${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
       const breadcrumbs = page.querySelector(":scope > .nc-breadcrumbs");
       if (!isWorkbench && breadcrumbs) {
         top.classList.add("nc-browser-pathbar");
         top.replaceChildren(breadcrumbs, actions);
+      }
+      if (this.navigationView === "filtered" && this.filterPage) {
+        const context = element(header, "div", "nc-filter-context", "筛选：" + this.plugin.savedFilters.filter.summary(this.filterPage.filter));
+        context.setAttribute("aria-label", "当前筛选条件");
       }
       const searchRow = element(header, "div", "nc-search-row");
       searchRow.setAttribute("role", "search"); searchRow.setAttribute("aria-label", "导航搜索");
@@ -1477,23 +1584,27 @@ function enhance(BasePlugin, core) {
         choice.setAttribute("aria-pressed", String(this.quickFilter === value));
         return choice;
       });
-      if (isWorkbench) { display.hidden=true; }
+      searchToggle.hidden=true;
+      if (isWorkbench) { display.hidden=true;settings.hidden=true; }
       if (utilityView) { searchToggle.hidden=true; display.hidden=true; searchRow.hidden=true; for (const item of actions.querySelectorAll(".nc-create-folder-button,.nc-create-note-button")) item.hidden=true; }
       const countLine=element(header,"div","nc-directory-count");
       const content = element(page, "div", "nc-browser-content");
       this.renderSelectionBar(page, content);
+      if(desktop)await this.renderDesktopShell(page,header,quickBar,content,scan,searchRow,actions);
       const refresh = async () => {
         const filterVersion = ++this.filterVersion, now = Date.now();
         if (this.homeState) for (const key of ["query", "quickFilter", "searchOpen", "homeBrowse"]) this.homeState[key] = this[key];
         const query = this.query.trim().toLocaleLowerCase();
         const dashboard = !this.navigationView && this.folderPath === "" && this.plugin.settings.workbenchEnabled && !this.homeBrowse && this.quickFilter === "all" && !query;
         let selected = this.filteredNode(scan, node, now);
+        if(desktop&&!this.folderPath&&!this.navigationView)selected={...selected,directNotes:this.plugin.workbench.visible(scan).notes};
         this.plugin.lastFilterScan=scan;
-        countLine.hidden=dashboard;
+        countLine.hidden=!desktop||dashboard;
         countLine.textContent=`${selected.directNotes.length} 篇 · ${selected.childFolders.length} 个文件夹`;
         if(this.navigationView === "folders")selected={...node,childFolders:node.childFolders.filter(f=>f.absPath!=="_Mobile Navigator"),directNotes:[]};
         if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error("筛选页面格式无效");selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
         if(this.navigationView === "filtered")countLine.textContent=`${selected.directNotes.length} 篇`;
+        if(desktop)countLine.textContent=`${selected.directNotes.filter(f=>!query||this.noteTitle(f).toLocaleLowerCase().includes(query)).length} 项 · ${selected.childFolders.filter(f=>!query||f.name.toLocaleLowerCase().includes(query)).length} 文件夹`;
         if (this.plugin.settings.sortBy === "created") {
           await Promise.all(selected.childFolders.map(async folder => { folder.createdTime = await this.plugin.folderCreationTime(folder.absPath); }));
         }
@@ -1506,6 +1617,7 @@ function enhance(BasePlugin, core) {
         this.selectableItems.clear();
         this.homeWidgetsCleanup?.();
         content.replaceChildren();
+        if(desktop)content.classList.toggle("nc-folder-home",dashboard);
         quickBar.hidden = true;
         if (utilityView) {
           quickBar.hidden = true;
@@ -1515,10 +1627,10 @@ function enhance(BasePlugin, core) {
           quickBar.hidden = true; await this.plugin.workbench.renderFavorites(this,content,scan,query,filterVersion);
         } else if (dashboard) {
           this.workbenchCreateNote = () => this.plugin.showCreation("note","",this.plugin.leafForElement(this.contentEl));
-          await this.plugin.savedFilters.renderHome(this,content,scan);
+          if(desktop)await this.renderDesktopHome(content,scan,node,query);else await this.plugin.savedFilters.renderHome(this,content,scan);
         } else {
           let browser = content;
-          if (this.plugin.settings.skin === "cabinet") {
+          if (!desktop && this.plugin.settings.skin === "cabinet") {
             const split = element(content, "div", "nc-cabinet-browser");
             const sidebar = element(split, "nav", "nc-cabinet-sidebar"); sidebar.setAttribute("aria-label", "目录快捷导航");
             element(sidebar, "span", "nc-cabinet-caption", "目录");
@@ -1558,7 +1670,7 @@ function enhance(BasePlugin, core) {
       };
       search.addEventListener("input", () => { this.query = search.value; refresh().catch(error => new Notice(`搜索失败：${error.message}`)); });
       search.addEventListener("keydown", event => {
-        if (event.key === "Escape") { event.preventDefault(); toggleSearch(false).catch(error => new Notice(`搜索失败：${error.message}`)); }
+        if (event.key === "Escape") { event.preventDefault(); if(desktop){this.query=search.value="";refresh().catch(error=>new Notice(`搜索失败：${error.message}`));}else toggleSearch(false).catch(error => new Notice(`搜索失败：${error.message}`)); }
       });
       // The fixed home owns its greeting and library summary as one section.
       // Keep its header inside that section on phones as well as wide panes.
@@ -2330,10 +2442,13 @@ function enhance(BasePlugin, core) {
     }
     leafForElement(el) {
       // Resolve the originating pane even if another split pane is active.
-      return this.app.workspace.getLeavesOfType("markdown").find(leaf => leaf.view.containerEl?.contains(el))
-        || this.app.workspace.getLeaf(false);
+      // A virtualized Markdown block can render before its DOM is attached.
+      // Looking up its pane must not create one during mobile layout restore.
+      const leaves = this.app.workspace.getLeavesOfType("markdown");
+      return leaves.find(leaf => leaf.view.containerEl?.contains(el))
+        || this.app.workspace.activeLeaf || leaves[0] || null;
     }
-    async openCards(folderPath = "", newTab = false, originLeaf = null) {
+    async openCards(folderPath = "", newTab = false, originLeaf = null, ancestor = false) {
       const scan = await this.scanVaultWithManagedFallback();
       const node = core.findFolderByPath(scan.root, folderPath);
       if (!node) { new Notice("文件夹已不存在。"); return; }
@@ -2348,17 +2463,37 @@ function enhance(BasePlugin, core) {
         this.navigationStates.get(leaf)?.delete(this.app.vault.getAbstractFileByPath(path));
         this.homeStates.delete(leaf);
       }
-      return this.openNavigatorNote(path, leaf);
+      return this.openNavigatorNote(path, leaf, "preview", ancestor && !newTab);
     }
-    async openNavigatorNote(path, leaf = null, mode = "preview") {
+    async openNavigatorNote(path, leaf = null, mode = "preview", ancestor = false) {
       const file = this.app.vault.getAbstractFileByPath(path);
       if (!(file instanceof TFile)) return;
       leaf = leaf || this.app.workspace.getLeaf(false);
       this.watchNavigationHistory(leaf);
       this.captureLeafNavigation(leaf);
+      const history = leaf.history;
+      let ancestorHistory = null;
+      if (ancestor && Array.isArray(history?.backHistory) && Array.isArray(history?.forwardHistory)) {
+        const entryPath = entry => typeof entry === "string" ? entry : entry?.state?.state?.file || entry?.state?.file;
+        const index = history.backHistory.findLastIndex(entry => entryPath(entry) === path);
+        // Returning up the directory tree removes the departed descendants.
+        // When this ancestor was not visited, retain only earlier ancestors.
+        ancestorHistory = index >= 0 ? history.backHistory.slice(0, index)
+          : history.backHistory.filter(entry => {
+            const previous = entryPath(entry);
+            const folder = path.slice(0, path.lastIndexOf("/") + 1);
+            return previous && !previous.startsWith(folder);
+          });
+      }
       // openFile records native history. Do not follow it with setViewState,
       // which would replace the navigation state outside the history operation.
       await leaf.openFile(file, { active: true, state: { mode } });
+      if (ancestorHistory && leaf.view.file?.path === path) {
+        history.backHistory.splice(0, history.backHistory.length, ...ancestorHistory);
+        history.forwardHistory.length = 0;
+        leaf.trigger?.("history-change");
+        this.app.workspace.requestSaveLayout?.();
+      }
       this.resetHomeHistory(leaf);
       await this.app.workspace.revealLeaf(leaf);
       return leaf;
@@ -2526,17 +2661,31 @@ function enhance(BasePlugin, core) {
       }
       this.scheduleViewRefresh();
     }
+    async fileTransferDestination(file, target, reserved = new Set()) {
+      const prefix=target.isRoot()?"":target.path+"/",path=prefix+file.name;
+      const existing=this.app.vault.getAbstractFileByPath(path);
+      if(file instanceof TFile && existing instanceof TFile && existing!==file && core.isManagedNavigatorPageContent(await this.app.vault.cachedRead(existing))){
+        for(let index=0;index<10000;index++){
+          const candidate=prefix+target.name+"-mobile navigator"+(index?"-"+index:"")+".md";
+          if(candidate!==path&&!reserved.has(candidate)&&!this.app.vault.getAbstractFileByPath(candidate)&&!await this.app.vault.adapter?.exists?.(candidate)){
+            await this.app.fileManager.renameFile(existing,candidate);this.managedPaths.delete(path);this.managedPaths.add(candidate);return path;
+          }
+        }
+        throw new Error("导航页名称冲突过多，请先整理目标目录。");
+      }
+      return path;
+    }
     async moveFile(file, targetPath) {
       return this.withFileOperation(file, async () => {
         const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
         if (!(target instanceof TFolder)) throw new Error("目标文件夹已不存在。");
         if (file.parent === target) throw new Error("文件已经在这个文件夹中。");
         const oldPath = file.path;
-        const destination = (target.isRoot() ? "" : target.path + "/") + file.name;
+        const destination = await this.fileTransferDestination(file,target);
         if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error("目标目录已有同名文件，无法移动。请先重命名或选择其他目录。");
-        if (file.extension === "md" && file.basename === target.name) throw new Error("这个名称用于目标文件夹的导航页，请先重命名文件或选择其他目录。");
         await this.app.fileManager.renameFile(file, destination);
         await this.refreshAfterFileChange([oldPath, destination]);
+        if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(`已移动，保留文件夹导航页，笔记命名为 ${file.name}`);
       });
     }
     async deleteFile(file) {
@@ -2581,11 +2730,10 @@ function enhance(BasePlugin, core) {
             if (this.fileOperations.has(item)) throw new Error(`“${item.name}”正在处理，请稍后再试。`);
             if (item instanceof TFolder && (target === item || target.path.startsWith(item.path + "/"))) throw new Error("不能将文件夹复制或移入自身或它的子文件夹。");
             if (item.parent === target) throw new Error(`“${item.name}”已经在目标目录中，请选择其他目录。`);
-            const destination = (target.isRoot() ? "" : target.path + "/") + item.name;
+            const destination = await this.fileTransferDestination(item,target,destinations);
             if (destinations.has(destination)) throw new Error(`选择的项目中有同名的“${item.name}”，请分批操作。`);
             destinations.add(destination);
             if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(`目标目录已有“${item.name}”，请选择其他目录。`);
-            if (item instanceof TFile && item.extension === "md" && item.basename === target.name) throw new Error(`“${item.name}”与目标文件夹的导航页同名，请选择其他目录。`);
             plan.push({ item, oldPath: item.path, destination });
           }
           for (const { item } of plan) this.fileOperations.add(item);
@@ -2599,6 +2747,7 @@ function enhance(BasePlugin, core) {
                   if (path === oldPath || path.startsWith(oldPath + "/")) this.settings.itemColors[destination + path.slice(oldPath.length)] = color;
                 }
               } else await this.app.fileManager.renameFile(item, destination);
+              if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(`已${operation==="copy"?"复制":"移动"}为 ${destination.split("/").pop()}，保留文件夹导航页。`);
               completed.push(item);
             }
           } catch (error) {
@@ -2636,10 +2785,15 @@ function enhance(BasePlugin, core) {
       } finally { this.fileOperations.delete(folder); }
     }
     async renameFolderNavigator(folder, oldName) {
-      const oldPage = this.app.vault.getAbstractFileByPath(`${folder.path}/${oldName}.md`);
-      const newPagePath = `${folder.path}/${folder.name}.md`;
-      if (oldPage instanceof TFile && !this.app.vault.getAbstractFileByPath(newPagePath) && core.isManagedNavigatorPageContent(await this.app.vault.cachedRead(oldPage))) {
-        await this.app.fileManager.renameFile(oldPage, newPagePath);
+      const candidates=[this.app.vault.getAbstractFileByPath(`${folder.path}/${oldName}.md`),...folder.children.filter(file=>file instanceof TFile&&/-mobile navigator(?:-\d+)?\.md$/i.test(file.name))];
+      for(const oldPage of candidates){
+        if(!(oldPage instanceof TFile)||!core.isManagedNavigatorPageContent(await this.app.vault.cachedRead(oldPage)))continue;
+        for(let index=0;index<10000;index++){
+          const newPath=`${folder.path}/${folder.name}-mobile navigator${index?"-"+index:""}.md`;
+          if(oldPage.path===newPath)return;
+          if(!this.app.vault.getAbstractFileByPath(newPath)&&!await this.app.vault.adapter?.exists?.(newPath)){const oldPath=oldPage.path;await this.app.fileManager.renameFile(oldPage,newPath);this.managedPaths.delete(oldPath);this.managedPaths.add(newPath);return;}
+        }
+        throw new Error("导航页名称冲突过多。");
       }
     }
     async renameFolder(folder, input) {
@@ -2653,7 +2807,6 @@ function enhance(BasePlugin, core) {
       const parentPath = folder.parent.isRoot() ? "" : folder.parent.path;
       const destination = (parentPath ? parentPath + "/" : "") + name;
       if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error("当前目录已存在同名文件或文件夹，请换一个名称。");
-      if (this.app.vault.getAbstractFileByPath(`${oldPath}/${name}.md`)) throw new Error("文件夹内已有与新名称同名的笔记，请换一个名称，避免与导航页冲突。");
       this.fileOperations.add(folder);
       try {
         await this.app.fileManager.renameFile(folder, destination);
@@ -2682,7 +2835,7 @@ function enhance(BasePlugin, core) {
       const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.onClose=()=>tab.updateAccess?.dispose();modal.open();
     }
     showPluginUpdate() { new PluginUpdateModal(this).open(); }
-    showDisplayMenu(anchor) { new DisplayOptionsModal(this).open(); }
+    showDisplayMenu(anchor,sorting=false) { new DisplayOptionsModal(this,sorting).open(); }
     async setFolderLayout(layout) {
       if (!VIEW_LAYOUTS.some(([id]) => id === layout)) return;
       this.settings.folderLayout = layout;
@@ -3004,10 +3157,8 @@ function enhance(BasePlugin, core) {
     updateHiddenFileStyles() {
       if (!this.hiddenStyleEl) return;
       // Quote attribute values as CSS strings, including unusual user filenames.
-      // Home is an entry point and stays visible even when folder pages are hidden.
-      const homePath = core.computeHomePath(this.settings);
       const pathsToHide = this.settings.hideNavigatorFiles
-        ? [...this.managedPaths].filter(path => path !== homePath) : [];
+        ? [...this.managedPaths] : [];
       this.hiddenStyleEl.textContent = pathsToHide.length
         ? pathsToHide.flatMap(path => [
           `.workspace-leaf-content[data-type="file-explorer"] .nav-file[data-path=${cssString(path)}]`,

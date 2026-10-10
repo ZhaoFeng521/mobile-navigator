@@ -141,5 +141,27 @@ exports.run = async page => {
   await page.setViewportSize({ width: 1160, height: 844 });
   await select("主页"); await page.evaluate(() => { document.body.classList.remove("theme-dark"); window.scrollTo(0, 0); });
   await page.screenshot({ path: "/tmp/navigator-cards-test/settings-home-desktop.png" });
+  // Match the actual Android modal's flex content and constrained height.
+  await page.evaluate(async()=>{
+    document.getElementById('fixture-settings').hidden=true;
+    app.isMobile=true;document.body.classList.add('is-mobile','is-phone','is-android');
+    const style=document.createElement('style');
+    style.textContent='.fixture-modal.nc-sheet{display:flex;flex-direction:column}.modal-content{display:flex;flex-direction:column;flex:1 1 auto;overflow:auto}';document.head.appendChild(style);
+    await plugin.openPluginSettings();document.querySelector('.nc-plugin-settings-sheet .nc-settings').classList.add('modal-content');
+  });
+  const sheet=page.getByRole('dialog',{name:'Mobile Navigator 设置',exact:true});
+  for(const width of [359,320]){
+    await page.setViewportSize({width,height:788});
+    for(const label of ['主页','显示','筛选','自动化']){
+      await sheet.getByRole('tab',{name:label,exact:true}).click();
+      const contained=await sheet.locator('.nc-settings-tabs').evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&[...e.children].every(t=>{const b=t.getBoundingClientRect();return b.top>=r.top&&b.bottom<=r.bottom+1;});});
+      assert.equal(contained,true,`${width}px native modal keeps category labels visible`);
+      assert.equal(await sheet.getByRole('tabpanel',{name:label,exact:true}).isVisible(),true);
+    }
+  }
+  await sheet.getByRole('tab',{name:'主页',exact:true}).click();
+  assert.equal(await sheet.locator('.modal-content').evaluate(e=>e.scrollHeight>e.clientHeight),true,'long settings scroll inside the native modal');
+  await page.screenshot({path:'/tmp/navigator-cards-test/settings-android-sheet-fixed.png'});
+  await sheet.getByRole('button',{name:'关闭',exact:true}).click();
   return { passed: true, cases: ["rounded phone themes keep all text and controls inside 320/390/430px setting cards", "phone removes nested outlines, aligns switches and adapts larger labels", "four accessible category tabs with one visible panel", "initialization leads home settings; navigation management ends with deletion", "remaining inherited settings retained once; maintenance and node sections removed", "settings save across all categories and template reset still works", "category switches preserve editor text and reopening remembers the category", "keyboard navigation, visible mobile labels and no 320/390px overflow"] };
 };

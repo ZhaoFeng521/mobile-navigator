@@ -338,6 +338,15 @@ async function main() {
       await app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath("欢迎.md"));
       await plugin.onload(); await plugin.openCards();
     }, (process.env.NAVIGATOR_LANDSCAPE === "1" || process.env.NAVIGATOR_WIDGET_REMOVAL === "1" || process.env.NAVIGATOR_TOUCH_EDITOR === "1" || process.env.NAVIGATOR_CREATION === "1") || process.env.NAVIGATOR_HOME_WIDGETS === "1" || process.env.NAVIGATOR_WORKBENCH === "1" || process.env.NAVIGATOR_WORKBENCH_LAYOUT === "1" || process.env.NAVIGATOR_WORKBENCH_CONFIG === "1" || process.env.NAVIGATOR_FIXED_HOME === "1" || process.env.NAVIGATOR_APPEARANCE === "1" || process.env.NAVIGATOR_FLOATING_HEADER === "1");
+    if(process.env.NAVIGATOR_DEVICE_LAYOUT==='1'){const result=await require('./device-layout.cjs').run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result));return;}
+    if(process.env.NAVIGATOR_DESKTOP_PREVIEW==='1'){const result=await require('./desktop-preview.cjs').run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result));return;}
+    if(process.env.NAVIGATOR_SIDEBAR_FAB==='1'){const result=await require('./sidebar-fab.cjs').run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if (process.env.NAVIGATOR_BREADCRUMB_HISTORY === "1") {const result=await require("./breadcrumb-history.cjs").run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if (process.env.NAVIGATOR_SAME_NAME_TRANSFER === "1") {const result=await require("./same-name-transfer.cjs").run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if(process.env.NAVIGATOR_NAME_CONFLICTS === "1"){const result=await require("./navigator-name-conflicts.cjs").run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if(process.env.NAVIGATOR_FILTER_MANAGEMENT==='1'){const result=await require('./filter-management.cjs').run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if (process.env.NAVIGATOR_FILTER_CHOICES === "1") {const result=await require("./filter-choices.cjs").run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
+    if (process.env.NAVIGATOR_CREATION_MENU === "1" || process.env.NAVIGATOR_HOME_MOTION === "1") {const result=await require("./creation-menu.cjs").run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
     if (process.env.NAVIGATOR_FOLDER_HOME === "1") {const result=await require("./folder-home.cjs").run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
     if (process.env.NAVIGATOR_TOP_NAV === "1") {const result=await require("./top-navigation.cjs").run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}
     if (process.env.NAVIGATOR_FLOATING_HEADER === "1") {const result=await require("./floating-header.cjs").run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}

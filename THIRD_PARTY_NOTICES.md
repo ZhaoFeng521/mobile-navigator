@@ -5,6 +5,13 @@ The navigation core includes code derived from Auto Navigator Pages 0.1.3 by Car
 - Source: https://github.com/ccccarlos0504/auto_navigator_pages
 - Copyright (c) 2026 Carlos Chen
 
-The complete MIT license is preserved in `LICENSE` and at the beginning of distributed `main.js`. This plugin also derives UI, previews and updater code from the Navigator Cards fixed snapshot included in the user-provided Mobile Navigator project kit (revision 2, commit `00efe8b8badbfd83c04019f73bdeea1fb196cc15`). The reused code has been modified for Mobile Navigator.
+The complete MIT license is preserved in `LICENSE` and at the beginning of the distributed `main.js`. The reused core has been modified for this plugin's navigation, rendering and file management behavior.
 
-No weather widget or third-party weather SDK is included in this build. Images in test fixtures are synthetic local SVGs.
+## Optional weather data
+
+The home weather widget uses the Open-Meteo geocoding and forecast services only after a city is explicitly selected. No Open-Meteo SDK is bundled. The widget displays attribution and a link to the provider.
+
+- Provider: https://open-meteo.com/
+- Forecast documentation: https://open-meteo.com/en/docs
+- Geocoding documentation: https://open-meteo.com/en/docs/geocoding-api
+- Terms: https://open-meteo.com/en/terms

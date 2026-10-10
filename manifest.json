@@ -1,10 +1,10 @@
 {
   "id": "navigator-cards",
   "name": "Mobile Navigator",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "minAppVersion": "1.4.0",
-  "description": "手机文件夹导航：首页收藏目录、标签和状态筛选文件夹，支持底部设置面板与 GitHub 更新。",
+  "description": "文件夹与筛选导航：电脑和平板使用桌面布局，手机使用移动布局，支持收藏、速记和 GitHub 更新。",
   "author": "ZhaoFeng",
   "isDesktopOnly": false,
-  "updatedAt": 1791560583838
+  "updatedAt": 1791642495046
 }

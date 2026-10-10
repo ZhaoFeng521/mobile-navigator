@@ -584,23 +584,20 @@ function scanFolder(folder, vault, settings, isRoot = false, metadataCache, mana
     directNotes: [],
     childFolders: []
   };
-  const expectedMocName = isRoot ? null : `${name}.md`;
-  const expectedMocPath = isRoot ? null : absPath ? absPath + "/" + expectedMocName : expectedMocName;
-  if (!isRoot && expectedMocPath) {
-    const af = vault.getAbstractFileByPath(expectedMocPath);
-    if (af instanceof import_obsidian2.TFile) {
-      node.hasMoc = true;
-      node.mocPath = af.path;
-    }
+  if (!isRoot) {
+    const prefix=absPath ? absPath+"/" : "", preferred=prefix+name+"-mobile navigator.md";
+    const candidates=[vault.getAbstractFileByPath(preferred),vault.getAbstractFileByPath(prefix+name+".md"),...folder.children.filter(file=>file instanceof import_obsidian2.TFile && /-mobile navigator(?:-\d+)?\.md$/i.test(file.name))];
+    const managed=candidates.find(file=>file instanceof import_obsidian2.TFile && isManagedNavigatorFile(file,metadataCache,managedPaths));
+    if(managed){node.hasMoc=true;node.mocPath=managed.path;}
+    else {let path=preferred,index=1;while(vault.getAbstractFileByPath(path))path=prefix+name+"-mobile navigator-"+(index++)+".md";node.navigatorDefaultPath=path;}
   }
   for (const child of folder.children) {
     if (child instanceof import_obsidian2.TFolder) {
       if (isFolderExcluded(child, settings))
         continue;
-      node.childFolders.push(scanFolder(child, vault, settings, false, metadataCache, managedPaths));
+      const scanned=scanFolder(child,vault,settings,false,metadataCache,managedPaths);
+      scanned.parentNavigatorPath=isRoot?undefined:mocPathForNode(node);node.childFolders.push(scanned);
     } else if (child instanceof import_obsidian2.TFile) {
-      if (!isRoot && child.name === expectedMocName)
-        continue;
       if (isManagedNavigatorFile(child, metadataCache, managedPaths))
         continue;
       if (isFileExcluded(child, settings, absPath))
@@ -693,7 +690,7 @@ function walk(node, fn) {
 function mocPathForNode(node) {
   if (!node || node.isRoot)
     return null;
-  return node.mocPath ?? (node.absPath ? `${node.absPath}/${node.name}.md` : `${node.name}.md`);
+  return node.mocPath ?? node.navigatorDefaultPath ?? (node.absPath ? `${node.absPath}/${node.name}-mobile navigator.md` : `${node.name}-mobile navigator.md`);
 }
 function isDefaultUntitledName(name) {
   return /^(未命名|Untitled)(?: \d+)?$/i.test((name ?? "").trim());
@@ -803,7 +800,7 @@ function buildNavigatorSection(node, parentMocName, language = "zh") {
       out.push(bulletLink(parentMocName));
     }
   }
-  const folderLinks = node.childFolders.map((c) => bulletPathLink(c.mocPath ?? (node.absPath ? `${node.absPath}/${c.name}/${c.name}.md` : `${c.name}/${c.name}.md`), c.name));
+  const folderLinks = node.childFolders.map((c) => bulletPathLink(mocPathForNode(c), c.name));
   if (folderLinks.length > 0) {
     out.push("");
     out.push(navigatorText(language, "childFoldersHeading"));
@@ -937,7 +934,7 @@ function parentNavigatorForNode(node, settings) {
     parts.pop();
     const alias = parts[parts.length - 1];
     return {
-      path: `${parts.join("/")}/${alias}.md`,
+      path: node.parentNavigatorPath || `${parts.join("/")}/${alias}-mobile navigator.md`,
       alias
     };
   }

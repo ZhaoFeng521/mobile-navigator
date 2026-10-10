@@ -5,7 +5,10 @@ const inFolder = (path, folder, recursive = true) => !folder || (recursive ? pat
 const validFolder = value => typeof value === "string" && !value.startsWith("/") && !/[\\\u0000-\u001f]/.test(value) && (!value || value.split("/").every(part => part && part !== "." && part !== ".."));
 function normalizeFilter(raw = {}) {
   raw = raw && typeof raw === "object" ? raw : {};
+  const statuses=[...new Set((Array.isArray(raw.statuses)?raw.statuses:[raw.status]).filter(value=>["string","number","boolean"].includes(typeof value)&&value!==""))];
   return {
+    statuses,
+    statusMatch: raw.statusMatch === "all" ? "all" : "any",
     tags: [...new Set((Array.isArray(raw.tags) ? raw.tags : []).filter(x => typeof x === "string").map(tagName).filter(Boolean))],
     match: raw.match === "any" ? "any" : "all",
     status: ["string", "number", "boolean"].includes(typeof raw.status) ? raw.status : "",
@@ -32,7 +35,7 @@ function propertyMatches(value, op, expected) {
 function matches(file, cache, input) {
   const filter = normalizeFilter(input);
   if (!validFolder(filter.folder) || !inFolder(file.path, filter.folder, filter.includeSubfolders)) return false;
-  const constrained = filter.tags.length || filter.status !== "" || filter.properties.length;
+  const constrained = filter.tags.length || filter.statuses.length || filter.properties.length;
   if (!constrained) return true;
   if (file.extension !== "md") return false;
   const fm = cache?.frontmatter || {}, tags = tagsFor(cache);
@@ -40,7 +43,10 @@ function matches(file, cache, input) {
     const hit = tag => tags.some(candidate => candidate === tag || candidate.startsWith(tag + "/"));
     if (!(filter.match === "any" ? filter.tags.some(hit) : filter.tags.every(hit))) return false;
   }
-  if (filter.status !== "" && !propertyMatches(fm.status, "equals", filter.status)) return false;
+  if (filter.statuses.length) {
+    const hit=value=>propertyMatches(fm.status,"equals",value);
+    if (!(filter.statusMatch === "all" ? filter.statuses.every(hit) : filter.statuses.some(hit))) return false;
+  }
   return filter.properties.every(row => propertyMatches(Object.hasOwn(fm, row.key) ? fm[row.key] : undefined, row.op, row.value));
 }
 function candidates(files, metadata) {
@@ -67,7 +73,7 @@ function typedValue(text, values = []) {
 function summary(input) {
   const f = normalizeFilter(input), labels = f.tags.map(tag => "#" + tag);
   if (f.tags.length > 1) labels.push(f.match === "any" ? "任一标签" : "全部标签");
-  if (f.status !== "") labels.push("status: " + f.status);
+  if (f.statuses.length) labels.push("status: " + f.statuses.join("、") + (f.statuses.length>1 ? (f.statusMatch === "all" ? "（全部符合）" : "（任一符合）") : ""));
   const ops = {equals: "=", contains: "包含", "not-equals": "≠", set: "已设置", unset: "未设置"};
   f.properties.forEach(row => labels.push(`${row.key} ${ops[row.op]}${["set", "unset"].includes(row.op) ? "" : " " + row.value}`));
   if (f.folder) labels.push(f.folder + (f.includeSubfolders ? "（含子目录）" : "（本层）"));

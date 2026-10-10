@@ -20,7 +20,7 @@ exports.run = async page => {
       if(url.endsWith('/latest')||selectedTag)window.fixtureAssetVersion=selectedTag||fixtureReleaseVersion;
       const currentAssetVersion=window.fixtureAssetVersion||fixtureReleaseVersion;
       const release = { tag_name: currentAssetVersion, body: '更新说明\n- 新增预览\n<script>window.releaseExecuted=true</script>', assets: names.map((name,index) => ({ name,state:'uploaded',size:100,url:`https://api.github.com/repos/${repository}/releases/assets/${index+1}`,browser_download_url:`https://github.com/${repository}/releases/download/${fixtureReleaseVersion}/${name}` })) };
-      const manifest = { id:'navigator-cards',name:'Mobile Navigator',author:'Fixture',description:'Fixture',version:currentAssetVersion,minAppVersion:'1.4.0',isDesktopOnly:false };
+      const manifest = { id:'navigator-cards',name:'笔记浏览器',author:'Fixture',description:'Fixture',version:currentAssetVersion,minAppVersion:'1.4.0',isDesktopOnly:false };
       if(url.includes('/releases?')){const versions=['1.2.5','1.2.4','1.2.3'].map(version=>({...release,tag_name:version}));return {status:200,text:JSON.stringify(versions),json:versions};}
       const asset = release.assets.find(asset => asset.url === url);
       const text = (url.endsWith('/latest')||selectedTag) ? JSON.stringify(release) : asset?.name === 'manifest.json' ? JSON.stringify(manifest) : asset?.name === 'main.js' ? 'module.exports = { default: class Updated {} };' : '.fixture {}';

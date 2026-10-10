@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+exports.run=async(page,outDir)=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(async()=>{app.isMobile=true;document.body.classList.add('is-mobile','is-phone');plugin.settings.workbenchEnabled=true;plugin.settings.autoRebuild=false;await plugin.initializeVault();await app.vault.create('科研/候选甲.md','---\ntags: ["项目", "研究"]\nstatus: "进行中"\n---\n正文');await app.vault.create('科研/候选乙.md','---\ntags: ["其他"]\nstatus: "完成"\n---\n正文');await plugin.openCards();});await page.waitForTimeout(650);
+ await page.getByRole('button',{name:'＋ 新建',exact:true}).click();const modal=page.getByRole('dialog',{name:'新建筛选文件夹',exact:true});
+ const tags=modal.getByRole('group',{name:'已有标签',exact:true}),status=modal.getByRole('group',{name:'已有状态',exact:true});
+ await modal.evaluate(m=>{const content=m.querySelector('.nc-filter-choice-group').parentElement;content.classList.add('modal-content');const style=document.createElement('style');style.textContent='.fixture-modal {display:flex;flex-direction:column}.fixture-modal .modal-content {display:flex;flex-direction:column;overflow-y:auto;flex:1;max-height:550px;min-height:0}';document.head.prepend(style);});
+ const rowGeometry=await modal.locator('.nc-filter-choice-row').evaluateAll(rows=>rows.map(e=>({height:e.clientHeight,scrollHeight:e.scrollHeight})));assert.ok(rowGeometry.every(r=>r.height>=43),'Mobile flex layout must not squash choice rows');
+ assert.equal(await modal.locator('.nc-filter-field').last().locator('input').getAttribute('aria-label'),'名称');
+ const initial=await modal.locator('.nc-filter-count').textContent();
+ await modal.getByLabel('标签',{exact:true}).fill('全新标签');assert.equal(await tags.locator('button').count(),0);assert.equal(await modal.locator('.nc-filter-count').textContent(),initial,'Search must not create or select arbitrary tags');
+ await modal.getByLabel('标签',{exact:true}).fill('项');assert.deepEqual(await tags.locator('button').allTextContents(),['#项目']);await tags.getByRole('button',{name:'#项目',exact:true}).click();assert.equal(await tags.getByRole('button',{name:'#项目',exact:true}).getAttribute('aria-pressed'),'true');
+ await modal.getByLabel('状态 status',{exact:true}).fill('未知状态');assert.equal(await status.locator('button').count(),0);
+ await modal.getByLabel('状态 status',{exact:true}).fill('进行');assert.deepEqual(await status.locator('button').allTextContents(),['进行中']);await status.getByRole('button',{name:'进行中',exact:true}).click();
+ assert.equal(await modal.locator('.nc-filter-count').textContent(),'找到 1 篇笔记');
+ await status.getByRole('button',{name:'完成',exact:true}).click();assert.equal(await status.locator('[aria-pressed=true]').count(),2);await modal.getByLabel('状态匹配',{exact:true}).selectOption('all');assert.equal(await modal.locator('.nc-filter-count').textContent(),'找到 0 篇笔记');await modal.getByLabel('状态匹配',{exact:true}).selectOption('any');assert.equal(await modal.locator('.nc-filter-count').textContent(),'找到 1 篇笔记');await status.getByRole('button',{name:'完成',exact:true}).click();
+ const tops=await tags.locator('button').evaluateAll(items=>items.map(e=>e.getBoundingClientRect().top));assert.equal(new Set(tops.map(Math.round)).size,1,'Tag candidates stay on one row');
+ await page.screenshot({path:outDir+'/filter-existing-choices.png'});
+ assert.equal(await modal.locator('.nc-filter-advanced').getAttribute('open'),null);await modal.locator('.nc-filter-advanced>summary').click();
+ await modal.getByRole('button',{name:'重置',exact:true}).click();assert.equal(await modal.locator('.nc-filter-choice[aria-pressed=true]').count(),0);
+ await tags.getByRole('button',{name:'#项目',exact:true}).click();await status.getByRole('button',{name:'进行中',exact:true}).click();
+ await modal.getByLabel('名称',{exact:true}).fill('已有值筛选');await modal.getByLabel('标签',{exact:true}).fill('不会被保存的新标签');await modal.getByLabel('状态 status',{exact:true}).fill('不会被保存的新状态');await modal.getByRole('button',{name:'保存并查看',exact:true}).click();await page.waitForTimeout(650);
+ const saved=await page.evaluate(()=>plugin.savedFilters.read(app.workspace.activeLeaf.view.file.path));assert.deepEqual(saved.filter.tags,['项目']);assert.equal(saved.filter.status,'进行中');
+ return {passed:true,cases:['single-row existing tag/status candidates','search filters without selecting or adding values','click selection and reset','saved filters use selected existing values only']};
+};
