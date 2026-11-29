@@ -2,17 +2,17 @@
 
 [简体中文](../../README.md) | **繁體中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
-Mobile Home 為 Obsidian 提供跨裝置的檔案導覽首頁。你可以從首頁開啟所有檔案、收藏，以及 Markdown、PDF、Canvas 分類，把常用資料夾釘選到首頁，或將標籤與筆記狀態等條件儲存為篩選資料夾。瀏覽檔案時可在圖示、清單與卡片三種檢視模式之間切換，也能直接在目前資料夾建立新筆記。手機採用行動版面配置，電腦與平板則採用桌面版面配置。
+Mobile Home 為 Obsidian 提供專為手機設計的首頁與檔案瀏覽介面，也支援平板與電腦。
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="在 Buy Me a Coffee 支持開發" width="160"></a>
 
 ## 功能
 
-- **首頁與收藏。** 從左側工具列開啟導覽首頁。點擊「收藏的資料夾」旁的「新增」，即可把常用目錄放到首頁，也能在外掛設定中將導覽頁設為預設首頁。
-- **篩選資料夾。** 在首頁點擊「篩選資料夾」旁的「新增」，選擇標籤或筆記狀態；可展開「更多條件」依資料夾範圍、屬性與連結縮小結果。為篩選命名後點擊「儲存並檢視」，下次即可從首頁直接開啟符合條件的筆記。
-- **三種瀏覽檢視。** 在目錄工具列開啟「顯示方式」，選擇圖示、清單或卡片檢視，並調整項目大小。清單與卡片檢視可顯示筆記摘要與圖片預覽，亦支援依名稱、建立時間或修改時間排序。
-- **快速記錄。** 在首頁點擊新增按鈕即可開始速記或撰寫日記；在資料夾內則可直接於該目錄建立新筆記。
-- **介面語言。** 預設跟隨 Obsidian 的語言設定。未設定或不支援時使用英文。你也可以在 Mobile Home 設定的「首頁 → 外掛版本 → 介面語言」個別選擇語言，重新啟用外掛或重啟 Obsidian 後生效。
+- **首頁與收藏。** 從首頁開啟所有檔案、收藏及 Markdown、PDF、Canvas 分類，也可固定常用資料夾。
+- **篩選資料夾。** 依標籤、狀態、屬性或資料夾範圍篩選筆記，並將條件儲存為首頁入口。
+- **三種瀏覽檢視。** 切換圖示、清單與卡片檢視，瀏覽摘要與圖片預覽。
+- **快速記錄。** 在首頁開始速記或日記，或直接在目前的資料夾新增筆記。
+- **介面語言。** 預設跟隨 Obsidian，未設定或不支援時使用英文。可在「首頁 → 外掛版本 → 介面語言」選擇 9 種語言，重新啟用外掛或重啟 Obsidian 後生效。
 
 ## 手機介面
 
@@ -28,8 +28,8 @@ Mobile Home 為 Obsidian 提供跨裝置的檔案導覽首頁。你可以從首�
 
 從 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下載 `main.js`、`manifest.json` 與 `styles.css`，放入筆記庫的 `.obsidian/plugins/navigator-cards/` 目錄中。重新啟動 Obsidian 後，在「設定 → 第三方外掛」中啟用 Mobile Home。
 
-如果先前安裝過 `1.2.5` 等測試版本，請手動覆蓋上述三個檔案，並保留同一目錄下的 `data.json`。正式上架版本的後續更新可透過 Obsidian 的第三方外掛介面安裝。
+手動更新時，請保留外掛資料夾中的 `data.json`。
 
 ## 開發
 
-開發常用指令為 `npm run build`、`npm test` 與 `npm run test:ui`。
+執行 `npm run build` 建置，執行 `npm test` 測試。
