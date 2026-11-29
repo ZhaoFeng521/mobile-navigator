@@ -1,8 +1,8 @@
-# Mobile Navigator
+# Mobile Home
 
 [简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | **English** | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
-Mobile Navigator provides a cross-device file navigation home page for Obsidian. From the home page, you can open All Files, Favorites, and Markdown, PDF, or Canvas categories, pin frequently used folders to Home, or save criteria such as tags and note status as Filter folders. While browsing, you can switch between icon, list, and card views and create new notes directly in the current folder. Phones use a mobile layout, while desktops and tablets use a desktop layout.
+Mobile Home provides a cross-device file navigation home page for Obsidian. From the home page, you can open All Files, Favorites, and Markdown, PDF, or Canvas categories, pin frequently used folders to Home, or save criteria such as tags and note status as Filter folders. While browsing, you can switch between icon, list, and card views and create new notes directly in the current folder. Phones use a mobile layout, while desktops and tablets use a desktop layout.
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Support development on Buy Me a Coffee" width="160"></a>
 
@@ -26,7 +26,7 @@ Mobile Navigator provides a cross-device file navigation home page for Obsidian.
 
 ## Installation
 
-Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) and place them in `.obsidian/plugins/navigator-cards/` inside your vault. Restart Obsidian and enable Mobile Navigator in `Settings → Community plugins`.
+Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) and place them in `.obsidian/plugins/navigator-cards/` inside your vault. Restart Obsidian and enable Mobile Home in `Settings → Community plugins`.
 
 If you previously installed a test build such as `1.2.5`, manually overwrite those three files while keeping `data.json` in the same folder. Future updates for published releases can be installed through Obsidian's Community plugins interface.
 

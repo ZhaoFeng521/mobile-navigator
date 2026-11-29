@@ -1,8 +1,8 @@
-# Mobile Navigator
+# Mobile Home
 
 [简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | **Français** | [Español](./README.es.md) | [Português](./README.pt.md)
 
-Mobile Navigator offre à Obsidian une page d'accueil multi-appareils dédiée à la navigation de fichiers. Depuis l'accueil, vous pouvez ouvrir Tous les fichiers, les Favoris ainsi que les catégories Markdown, PDF et Canvas, épingler vos dossiers fréquents sur l'accueil ou enregistrer des critères comme les tags et le statut des notes sous forme de dossiers filtrés. Lors de la navigation, vous pouvez basculer entre les vues icônes, liste et cartes, et créer directement une nouvelle note dans le dossier courant. Les téléphones utilisent une mise en page mobile, tandis que les ordinateurs et tablettes utilisent une mise en page bureau.
+Mobile Home offre à Obsidian une page d'accueil multi-appareils dédiée à la navigation de fichiers. Depuis l'accueil, vous pouvez ouvrir Tous les fichiers, les Favoris ainsi que les catégories Markdown, PDF et Canvas, épingler vos dossiers fréquents sur l'accueil ou enregistrer des critères comme les tags et le statut des notes sous forme de dossiers filtrés. Lors de la navigation, vous pouvez basculer entre les vues icônes, liste et cartes, et créer directement une nouvelle note dans le dossier courant. Les téléphones utilisent une mise en page mobile, tandis que les ordinateurs et tablettes utilisent une mise en page bureau.
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Soutenir le développement sur Buy Me a Coffee" width="160"></a>
 
@@ -26,7 +26,7 @@ Mobile Navigator offre à Obsidian une page d'accueil multi-appareils dédiée �
 
 ## Installation
 
-Téléchargez `main.js`, `manifest.json` et `styles.css` depuis [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) et placez-les dans `.obsidian/plugins/navigator-cards/` au sein de votre coffre. Redémarrez Obsidian, puis activez Mobile Navigator dans « Paramètres → Modules complémentaires ».
+Téléchargez `main.js`, `manifest.json` et `styles.css` depuis [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) et placez-les dans `.obsidian/plugins/navigator-cards/` au sein de votre coffre. Redémarrez Obsidian, puis activez Mobile Home dans « Paramètres → Modules complémentaires ».
 
 Si vous aviez précédemment installé une version de test telle que `1.2.5`, remplacez manuellement ces trois fichiers tout en conservant `data.json` dans le même dossier. Les mises à jour ultérieures des versions publiées s'installent depuis l'interface des modules complémentaires d'Obsidian.
 

@@ -1,8 +1,8 @@
-# Mobile Navigator
+# Mobile Home
 
 [简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | **日本語** | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
-Mobile Navigator は、Obsidian 向けにマルチデバイス対応のファイルナビゲーション用ホーム画面を提供するプラグインです。ホーム画面から「すべてのファイル」「お気に入り」、および Markdown・PDF・Canvas の各カテゴリを開けるほか、よく使うフォルダをホームに配置したり、タグやノート状態などの条件をフィルターフォルダとして保存したりできます。ファイルの閲覧中はアイコン・リスト・カードの3つのビューを切り替えられ、現在のフォルダ内にそのまま新しいノートを作成することも可能です。スマートフォンではモバイルレイアウト、PC やタブレットではデスクトップレイアウトが適用されます。
+Mobile Home は、Obsidian 向けにマルチデバイス対応のファイルナビゲーション用ホーム画面を提供するプラグインです。ホーム画面から「すべてのファイル」「お気に入り」、および Markdown・PDF・Canvas の各カテゴリを開けるほか、よく使うフォルダをホームに配置したり、タグやノート状態などの条件をフィルターフォルダとして保存したりできます。ファイルの閲覧中はアイコン・リスト・カードの3つのビューを切り替えられ、現在のフォルダ内にそのまま新しいノートを作成することも可能です。スマートフォンではモバイルレイアウト、PC やタブレットではデスクトップレイアウトが適用されます。
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Buy Me a Coffee で開発を支援" width="160"></a>
 
@@ -26,7 +26,7 @@ Mobile Navigator は、Obsidian 向けにマルチデバイス対応のファイ
 
 ## インストール
 
-[GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) から `main.js`、`manifest.json`、`styles.css` をダウンロードし、保管庫（Vault）内の `.obsidian/plugins/navigator-cards/` に配置します。Obsidian を再起動し、「設定 → コミュニティプラグイン」から Mobile Navigator を有効にしてください。
+[GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) から `main.js`、`manifest.json`、`styles.css` をダウンロードし、保管庫（Vault）内の `.obsidian/plugins/navigator-cards/` に配置します。Obsidian を再起動し、「設定 → コミュニティプラグイン」から Mobile Home を有効にしてください。
 
 以前に `1.2.5` などのテスト版をインストールしていた場合は、同じフォルダ内の `data.json` を残したまま上記3つのファイルを手動で上書きしてください。公開済みバージョンの今後のアップデートは、Obsidian のコミュニティプラグイン画面からインストールできます。
 

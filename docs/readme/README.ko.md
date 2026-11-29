@@ -1,8 +1,8 @@
-# Mobile Navigator
+# Mobile Home
 
 [简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | **한국어** | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
-Mobile Navigator는 Obsidian을 위한 크로스 디바이스 파일 탐색 홈 화면 플러그인입니다. 홈 화면에서 모든 파일, 즐겨찾기, 그리고 Markdown·PDF·Canvas 카테고리를 바로 열 수 있으며, 자주 쓰는 폴더를 홈에 고정하거나 태그·노트 상태 등의 조건을 필터 폴더로 저장할 수 있습니다. 파일을 탐색할 때 아이콘, 목록, 카드 세 가지 보기를 전환할 수 있고 현재 폴더에 바로 새 노트를 만들 수도 있습니다. 스마트폰에서는 모바일 레이아웃이, 데스크톱과 태블릿에서는 데스크톱 레이아웃이 적용됩니다.
+Mobile Home는 Obsidian을 위한 크로스 디바이스 파일 탐색 홈 화면 플러그인입니다. 홈 화면에서 모든 파일, 즐겨찾기, 그리고 Markdown·PDF·Canvas 카테고리를 바로 열 수 있으며, 자주 쓰는 폴더를 홈에 고정하거나 태그·노트 상태 등의 조건을 필터 폴더로 저장할 수 있습니다. 파일을 탐색할 때 아이콘, 목록, 카드 세 가지 보기를 전환할 수 있고 현재 폴더에 바로 새 노트를 만들 수도 있습니다. 스마트폰에서는 모바일 레이아웃이, 데스크톱과 태블릿에서는 데스크톱 레이아웃이 적용됩니다.
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Buy Me a Coffee에서 개발 후원하기" width="160"></a>
 
@@ -26,7 +26,7 @@ Mobile Navigator는 Obsidian을 위한 크로스 디바이스 파일 탐색 홈 
 
 ## 설치
 
-[GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest)에서 `main.js`, `manifest.json`, `styles.css`를 다운로드해 보관함(Vault)의 `.obsidian/plugins/navigator-cards/` 폴더에 넣으세요. Obsidian을 다시 시작한 뒤 「설정 → 커뮤니티 플러그인」에서 Mobile Navigator를 활성화합니다.
+[GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest)에서 `main.js`, `manifest.json`, `styles.css`를 다운로드해 보관함(Vault)의 `.obsidian/plugins/navigator-cards/` 폴더에 넣으세요. Obsidian을 다시 시작한 뒤 「설정 → 커뮤니티 플러그인」에서 Mobile Home를 활성화합니다.
 
 이전에 `1.2.5` 같은 테스트 버전을 설치한 적이 있다면, 같은 폴더의 `data.json`은 그대로 두고 위 세 파일만 수동으로 덮어쓰세요. 정식 등록 버전의 이후 업데이트는 Obsidian의 커뮤니티 플러그인 화면에서 설치할 수 있습니다.
 

@@ -163,7 +163,7 @@ exports.run = async page => {
     style.textContent='.fixture-modal.nc-sheet{display:flex;flex-direction:column}.modal-content{display:flex;flex-direction:column;flex:1 1 auto;overflow:auto}';document.head.appendChild(style);
     await plugin.openPluginSettings();document.querySelector('.nc-plugin-settings-sheet .nc-settings').classList.add('modal-content');
   });
-  const sheet=page.getByRole('dialog',{name:'Mobile Navigator 设置',exact:true});
+  const sheet=page.getByRole('dialog',{name:'Mobile Home 设置',exact:true});
   for(const width of [359,320]){
     await page.setViewportSize({width,height:788});
     for(const label of ['主页','显示','筛选','自动化']){

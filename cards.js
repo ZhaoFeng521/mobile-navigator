@@ -727,7 +727,7 @@ function enhance(BasePlugin, core) {
       const templateEditor = root.querySelector(".auto-navigator-pages-template-editor");
       root.empty(); root.classList.add("nc-settings");
       applyDeviceProfile(root, this.app);
-      element(root, "h2", "nc-settings-title", "Mobile Navigator");
+      element(root, "h2", "nc-settings-title", "Mobile Home");
       const tabs = element(root, "div", "nc-settings-tabs");
       tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", tr("设置分类"));
       const categories = [["home", tr("主页"), "home"], ["display", tr("显示"), "layout-grid"], ["filter", tr("筛选"), "filter"], ["automation", tr("自动化"), "refresh-cw"]];
@@ -787,7 +787,7 @@ function enhance(BasePlugin, core) {
       const initialize = take("initialize", home);
       initialize.querySelector(".setting-item-name").textContent = tr("初始化当前库");
       element(home, "p", "nc-settings-description", tr("笔记和文件夹在当前标签页打开；进入首页后清空该标签页的浏览历史。"));
-      new Setting(home).setName(tr("打开Mobile Navigator")).setDesc(tr("从这里或左侧首页图标进入文件夹卡片。")).addButton(b => b.setButtonText(tr("打开导航")).setCta().onClick(() => this.plugin.openCards()));
+      new Setting(home).setName(tr("打开Mobile Home")).setDesc(tr("从这里或左侧首页图标进入文件夹卡片。")).addButton(b => b.setButtonText(tr("打开导航")).setCta().onClick(() => this.plugin.openCards()));
       new Setting(home).setName(tr("使用导航页作为默认主页")).setDesc(tr("启动 Obsidian 和点击加号新建标签页时，打开导航首页。默认开启。")).addToggle(t => t.setValue(this.plugin.settings.navigatorAsHomepage).onChange(async value => {
         this.plugin.settings.navigatorAsHomepage = value;
         await this.plugin.saveSettings(); if (value) this.plugin.scheduleEmptyHomepage();
@@ -1992,7 +1992,7 @@ function enhance(BasePlugin, core) {
       this.nameCollator = new Intl.Collator(language() === "zh" ? "zh-CN-u-co-pinyin" : language(), { numeric: true, sensitivity: "base" });
     }
     t(key, vars = {}) {
-      if (key === "ribbonOpenHome" && this.settings.cardNavigation) return tr("打开Mobile Navigator");
+      if (key === "ribbonOpenHome" && this.settings.cardNavigation) return tr("打开Mobile Home");
       return super.t(key, vars);
     }
     addSettingTab(tab) {
@@ -2105,7 +2105,7 @@ function enhance(BasePlugin, core) {
       const plugin = this;
       this.registerView(VIEW_TYPE, leaf => new class extends ItemView {
         getViewType() { return VIEW_TYPE; }
-        getDisplayText() { return "Mobile Navigator"; }
+        getDisplayText() { return "Mobile Home"; }
         async setState(state) {
           window.setTimeout(() => {
             if (!plugin.cardsUnloaded) plugin.openCards(state?.folderPath || "", false, leaf);
@@ -2122,7 +2122,7 @@ function enhance(BasePlugin, core) {
       document.head.appendChild(this.colorStyleEl);
       this.register(() => this.colorStyleEl?.remove());
       this.updateColorStyles();
-      this.addCommand({ id: "open-cards", name: tr("打开Mobile Navigator"), callback: () => this.openCards() });
+      this.addCommand({ id: "open-cards", name: tr("打开Mobile Home"), callback: () => this.openCards() });
       this.addCommand({ id: "open-today-diary", name: tr("打开今日日记"), callback: () => this.showCreation("diary") });
       this.addCommand({ id: "quick-note", name: tr("速记"), callback: () => this.showCreation("quick") });
       this.addCommand({ id: "restore-file-explorer", name: tr("恢复文件目录侧栏"), callback: () => this.restoreFileExplorer() });
@@ -2383,7 +2383,7 @@ function enhance(BasePlugin, core) {
       if (!node) { new Notice(tr("文件夹已不存在。")); return; }
       const path = folderPath ? core.mocPathForNode(node) : core.computeHomePath(this.settings);
       if (!(this.app.vault.getAbstractFileByPath(path) instanceof TFile)) {
-        if (!this.settings.initialized) { new Notice(tr("请先在Mobile Navigator设置中点击“初始化导航页”。")); return; }
+        if (!this.settings.initialized) { new Notice(tr("请先在Mobile Home设置中点击“初始化导航页”。")); return; }
         await this.rebuildAll();
       }
       const leaf = newTab ? this.app.workspace.getLeaf("tab") : originLeaf || this.app.workspace.getLeaf(false);
@@ -2760,7 +2760,7 @@ function enhance(BasePlugin, core) {
       menu.show();
     }
     async openPluginSettings() {
-      const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent=tr("Mobile Navigator 设置");modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",tr("Mobile Navigator 设置"));
+      const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent=tr("Mobile Home 设置");modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",tr("Mobile Home 设置"));
       const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.open();
     }
     showDisplayMenu(anchor,sorting=false) { new DisplayOptionsModal(this,sorting).open(); }

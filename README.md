@@ -1,8 +1,8 @@
-# Mobile Navigator
+# Mobile Home
 
 **简体中文** | [繁體中文](./docs/readme/README.zh-TW.md) | [English](./docs/readme/README.en.md) | [日本語](./docs/readme/README.ja.md) | [한국어](./docs/readme/README.ko.md) | [Deutsch](./docs/readme/README.de.md) | [Français](./docs/readme/README.fr.md) | [Español](./docs/readme/README.es.md) | [Português](./docs/readme/README.pt.md)
 
-Mobile Navigator 为 Obsidian 提供一个跨设备的文件导航首页。你可以从首页打开所有文件、收藏和 Markdown、PDF、Canvas 分类，把常用文件夹放到首页，或把标签和状态等条件保存为筛选文件夹。浏览文件时可以切换图标、列表和卡片三种视图，也可以直接在当前目录新建笔记。手机使用移动布局，电脑和平板使用桌面布局。
+Mobile Home 为 Obsidian 提供一个跨设备的文件导航首页。你可以从首页打开所有文件、收藏和 Markdown、PDF、Canvas 分类，把常用文件夹放到首页，或把标签和状态等条件保存为筛选文件夹。浏览文件时可以切换图标、列表和卡片三种视图，也可以直接在当前目录新建笔记。手机使用移动布局，电脑和平板使用桌面布局。
 
 <a href="https://buymeacoffee.com/zhaofeng"><img src="./docs/images/buy-me-a-coffee.png" alt="在 Buy Me a Coffee 支持开发" width="160"></a>
 
@@ -26,7 +26,7 @@ Mobile Navigator 为 Obsidian 提供一个跨设备的文件导航首页。你�
 
 ## 安装
 
-在 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css`，放入笔记库的 `.obsidian/plugins/navigator-cards/`。重启 Obsidian，在「设置 → 第三方插件」中启用 Mobile Navigator。
+在 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css`，放入笔记库的 `.obsidian/plugins/navigator-cards/`。重启 Obsidian，在「设置 → 第三方插件」中启用 Mobile Home。
 
 如果此前安装了 `1.2.5` 等测试版，请手动覆盖上述三个文件并保留同目录的 `data.json`。已上架版本的后续更新通过 Obsidian 的第三方插件界面安装。
 
