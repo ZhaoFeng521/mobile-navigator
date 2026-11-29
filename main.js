@@ -3952,10 +3952,14 @@ function enhance(BasePlugin, core) {
       const fundingUrl = this.plugin.manifest.fundingUrl;
       if (typeof fundingUrl === "string" && fundingUrl) {
         const support = new Setting(version).setName("支持开发");
-        const link = element(support.controlEl, "a", "external-link", "Buy Me a Coffee");
+        const link = element(support.controlEl, "a", "external-link nc-support-badge");
         link.href = fundingUrl;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+        const icon = element(link, "span", "nc-support-badge-icon");
+        icon.setAttribute("aria-hidden", "true");
+        setIcon(icon, "coffee");
+        element(link, "span", "", "Buy Me a Coffee");
       }
       const home = group("home", "首页设置");
       const initialize = take("initialize", home);

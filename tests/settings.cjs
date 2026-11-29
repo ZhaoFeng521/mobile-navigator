@@ -15,13 +15,22 @@ exports.run = async page => {
   const root = page.locator("#fixture-settings");
   const select = label => root.getByRole("tab", { name: label, exact: true }).click();
   const row = name => root.locator(".setting-item").filter({ has: page.locator(".setting-item-name", { hasText: name }) });
+  const fundingUrl = "https://buymeacoffee.com/zhaofeng";
+  const verifySupport = async link => {
+    assert.equal(await link.isVisible(), true);
+    assert.equal(await link.getAttribute("href"), fundingUrl);
+    assert.equal(await link.getAttribute("target"), "_blank");
+    assert.equal(await link.locator('[aria-hidden="true"] svg').count(), 1);
+    assert.ok((await link.boundingBox()).height >= 44, "badge has a touch-sized hit area");
+    const [popup] = await Promise.all([page.waitForEvent("popup"), link.click()]);
+    await popup.waitForURL(fundingUrl);
+    await popup.close();
+  };
+  await page.context().route(fundingUrl, route => route.fulfill({ body: "Sponsor page fixture" }));
   assert.deepEqual(await root.getByRole("tab").allTextContents(), ["主页", "显示", "筛选", "自动化"]);
   assert.equal(await root.getByRole("tabpanel", { name: "主页", exact: true }).isVisible(), true);
   assert.deepEqual(await root.locator('[data-category="home"] .nc-settings-group-title').allTextContents(), ["插件版本", "首页设置", "工作台", "日记与速记", "导航页管理"]);
-  const support = root.getByRole("link", { name: "Buy Me a Coffee", exact: true });
-  assert.equal(await support.isVisible(), true);
-  assert.equal(await support.getAttribute("href"), "https://buymeacoffee.com/zhaofeng");
-  assert.equal(await support.getAttribute("target"), "_blank");
+  await verifySupport(root.getByRole("link", { name: "Buy Me a Coffee", exact: true }));
   const homeGroup = root.locator('.nc-settings-group').filter({ has: page.locator('.nc-settings-group-title', { hasText: /^首页设置$/ }) });
   assert.equal(await homeGroup.locator('.setting-item-name').first().textContent(), "初始化当前库");
   const pagesGroup = root.locator('.nc-settings-group').filter({ has: page.locator('.nc-settings-group-title', { hasText: /^导航页管理$/ }) });
@@ -165,9 +174,7 @@ exports.run = async page => {
     }
   }
   await sheet.getByRole('tab',{name:'主页',exact:true}).click();
-  const mobileSupport = sheet.getByRole("link", { name: "Buy Me a Coffee", exact: true });
-  assert.equal(await mobileSupport.isVisible(), true);
-  assert.equal(await mobileSupport.getAttribute("href"), "https://buymeacoffee.com/zhaofeng");
+  await verifySupport(sheet.getByRole("link", { name: "Buy Me a Coffee", exact: true }));
   assert.equal(await sheet.locator('.modal-content').evaluate(e=>e.scrollHeight>e.clientHeight),true,'long settings scroll inside the native modal');
   await page.screenshot({path:'/tmp/navigator-cards-test/settings-android-sheet-fixed.png'});
   await sheet.getByRole('button',{name:'关闭',exact:true}).click();
