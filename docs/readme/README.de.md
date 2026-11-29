@@ -12,7 +12,7 @@ Mobile Home bietet eine geräteübergreifende Startseite für die Dateinavigatio
 - **Filterordner.** Tippe auf der Startseite neben „Filterordner“ auf „Neu“ und wähle Tags oder den Notizstatus aus. Mit „Weitere Bedingungen“ lassen sich Ergebnisse nach Ordnerbereich, Eigenschaften und Links eingrenzen. Vergib einen Namen für den Filter und tippe auf „Speichern & anzeigen“, um passende Notizen künftig direkt von der Startseite aus zu öffnen.
 - **Drei Ansichten.** Öffne in der Ordner-Symbolleiste „Anzeige“, um zwischen Symbol-, Listen- und Kartenansicht zu wählen und die Elementgröße anzupassen. Listen- und Kartenansichten können Notizauszüge und Bildvorschauen anzeigen; sortiert werden kann nach Name, Erstellungszeit oder Änderungszeit.
 - **Schnellerfassung.** Über die Neu-Schaltfläche auf der Startseite startest du eine schnelle Notiz oder Tagesnotiz; in einem Ordner erstellst du Notizen direkt im jeweiligen Verzeichnis.
-- **Oberflächensprache.** Das Plugin übernimmt die Spracheinstellung von Obsidian. Ist die Sprache nicht eingestellt oder wird sie nicht unterstützt, erscheint die Oberfläche auf Englisch.
+- **Oberflächensprache.** Mobile Home folgt standardmäßig der Sprache von Obsidian und verwendet Englisch, wenn keine unterstützte Sprache eingestellt ist. Eine andere Sprache lässt sich in den Einstellungen unter Startseite → Plugin-Version → Oberflächensprache wählen. Aktiviere danach das Plugin erneut oder starte Obsidian neu.
 
 ## Mobile Oberfläche
 

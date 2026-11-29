@@ -1,5 +1,5 @@
 "use strict";
-const { tr, languages, language, resolveLanguage, formatText, navigatorHeadings } = require("./localization.js");
+const { tr, languages, language, applyLanguagePreference, resolveLanguage, formatText, navigatorHeadings } = require("./localization.js");
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -1658,6 +1658,7 @@ var AutoMocNavigatorPlugin = class extends import_obsidian5.Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings, {
       nodeFolder: Object.assign({}, DEFAULT_SETTINGS.nodeFolder, loadedSettings.nodeFolder ?? {})
     });
+    this.settings.interfaceLanguage = applyLanguagePreference(this.settings.interfaceLanguage);
     this.settings.language = this.getLanguage();
     if (!hasSavedTemplate || !this.settings.navigatorPageTemplate.includes("{{navigator}}")
         || DEFAULT_NAVIGATOR_TEMPLATES.has(this.settings.navigatorPageTemplate)) {

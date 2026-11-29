@@ -12,7 +12,7 @@ Mobile Home ofrece una página de inicio multiplataforma para navegar por los ar
 - **Carpetas de filtro.** En el inicio, pulsa «Nuevo» junto a «Carpetas de filtro» y elige etiquetas o el estado de la nota. Usa «Más condiciones» para acotar los resultados por ámbito de carpeta, propiedades y enlaces. Ponle un nombre al filtro y pulsa «Guardar y ver» para abrir las notas coincidentes directamente desde el inicio la próxima vez.
 - **Tres vistas de navegación.** Abre «Visualización» en la barra de herramientas de la carpeta para elegir entre vista de iconos, lista o tarjetas y ajustar el tamaño de los elementos. Las vistas de lista y tarjetas pueden mostrar resúmenes de notas y vistas previas de imágenes, y permiten ordenar por nombre, fecha de creación o fecha de modificación.
 - **Captura rápida.** Pulsa el botón de nuevo en el inicio para empezar una nota rápida o una nota diaria; dentro de una carpeta, crea una nota directamente en ese directorio.
-- **Idioma de la interfaz.** El complemento sigue el idioma configurado en Obsidian. Si no se ha configurado un idioma compatible, la interfaz se muestra en inglés.
+- **Idioma de la interfaz.** Mobile Home usa el idioma de Obsidian de forma predeterminada y recurre al inglés si no hay un idioma compatible. Para elegir otro idioma, abre los ajustes de Mobile Home y ve a Inicio → Versión del complemento → Idioma de la interfaz. Luego vuelve a activar el complemento o reinicia Obsidian.
 
 ## Interfaz móvil
 

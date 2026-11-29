@@ -12,7 +12,7 @@ Mobile Home offre à Obsidian une page d'accueil multi-appareils dédiée à la 
 - **Dossiers filtrés.** Sur l'accueil, appuyez sur « Nouveau » à côté de « Dossiers filtrés » puis choisissez des tags ou un statut de note. Utilisez « Plus de conditions » pour affiner les résultats par dossier, propriétés et liens. Nommez le filtre puis appuyez sur « Enregistrer et afficher » pour ouvrir directement les notes correspondantes depuis l'accueil par la suite.
 - **Trois vues de navigation.** Ouvrez « Affichage » dans la barre d'outils d'un dossier pour choisir la vue icônes, liste ou cartes et ajuster la taille des éléments. Les vues liste et cartes peuvent afficher des extraits de notes et des aperçus d'images, avec un tri par nom, date de création ou date de modification.
 - **Prise de notes rapide.** Appuyez sur le bouton de création sur l'accueil pour démarrer une note rapide ou une note quotidienne ; dans un dossier, créez directement une note dans ce répertoire.
-- **Langue de l’interface.** Le module reprend la langue configurée dans Obsidian. Si aucune langue n’est définie ou si elle n’est pas prise en charge, l’interface s’affiche en anglais.
+- **Langue de l’interface.** Mobile Home suit par défaut la langue d’Obsidian et utilise l’anglais si elle est absente ou indisponible. Pour choisir une autre langue, ouvrez les paramètres de Mobile Home, puis Accueil → Version de l’extension → Langue de l’interface. Réactivez ensuite le module ou redémarrez Obsidian.
 
 ## Interface mobile
 

@@ -30,6 +30,9 @@ exports.run = async page => {
     const settings = page.locator(".nc-settings");
     assert.deepEqual(await settings.getByRole("tab").allTextContents(),
       ["主页", "显示", "筛选", "自动化"].map(expected));
+    assert.equal(await settings.locator(".setting-item").filter({
+      has: page.getByText(expected("界面语言"), { exact: true })
+    }).locator("select").inputValue(), "auto");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
       `Layout overflows in ${locale} on ${mobile ? "mobile" : "desktop"}`);
     await page.evaluate(() => plugin.settingsTab.containerEl.remove());
@@ -61,5 +64,37 @@ exports.run = async page => {
   assert.ok(saved.path.startsWith("_Mobile Navigator/筛选文件夹/"));
   assert.ok(saved.text.includes(expected("## 自动导航")));
   assert.match(saved.text, /^view: filtered$/m);
+
+  await page.evaluate(() => {
+    plugin.settingsTab.display();
+    document.body.append(plugin.settingsTab.containerEl);
+  });
+  const languageDropdown = page.locator(".nc-settings .setting-item")
+    .filter({ has: page.getByText(expected("界面语言"), { exact: true }) }).locator("select");
+  assert.equal(await languageDropdown.inputValue(), "auto");
+  assert.equal(await languageDropdown.locator("option").count(), 10);
+  const alternate = locale === "ja" ? "en" : "ja";
+  await languageDropdown.selectOption(alternate);
+  await page.waitForFunction(value => plugin.savedData.settings.interfaceLanguage === value, alternate);
+  assert.equal(await page.evaluate(() => plugin.getLanguage()), locale, "change applies on the next load");
+  await page.evaluate(async () => {
+    await plugin.loadSettings();
+    plugin.settingsTab.display();
+  });
+  assert.equal(await page.evaluate(() => plugin.getLanguage()), alternate);
+  assert.equal(await page.locator(".nc-settings").getByRole("tab").first().textContent(), tr("主页", {}, alternate));
+  await page.locator(".nc-settings").getByRole("tab").nth(1).click();
+  assert.equal(await page.locator('.nc-settings option[value="horizontal"]').textContent(), tr("图标视图", {}, alternate));
+  await page.locator(".nc-settings").getByRole("tab").first().click();
+  const overridden = page.locator(".nc-settings .setting-item").filter({
+    has: page.getByText(tr("界面语言", {}, alternate), { exact: true })
+  }).locator("select");
+  assert.equal(await overridden.inputValue(), alternate);
+  await overridden.selectOption("auto");
+  await page.waitForFunction(() => plugin.savedData.settings.interfaceLanguage === "auto");
+  assert.equal(await page.evaluate(async () => {
+    await plugin.loadSettings();
+    return plugin.getLanguage();
+  }), locale);
   return { locale, platforms: ["desktop", "mobile"] };
 };

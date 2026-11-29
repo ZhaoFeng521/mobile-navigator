@@ -5,7 +5,7 @@ const dayKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padSta
 const validDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayKey(new Date(value+"T12:00:00")) === value;
 const levelFor = count => count === 0 ? 0 : count === 1 ? 1 : count < 4 ? 2 : count < 8 ? 3 : 4;
 // January 1, 2024 was a Monday, matching the first column of the grid.
-const weekdays = Array.from({length:7}, (_, index) =>
+const calendarWeekdays = () => Array.from({length:7}, (_, index) =>
   formatDate(new Date(2024,0,index+1), {weekday:language().startsWith("zh")?"narrow":"short"})
 );
 const create = (parent, tag, cls, value) => {
@@ -142,7 +142,7 @@ class ActivityCalendarService {
     const draw=()=>{
       title.textContent=formatDate(new Date(state.year,state.month,1),{year:"numeric",month:"long"});
       grid.replaceChildren();
-      for(const label of weekdays)create(grid,"span","nc-calendar-weekday",label);
+      for(const label of calendarWeekdays())create(grid,"span","nc-calendar-weekday",label);
       const offset=(new Date(state.year,state.month,1).getDay()+6)%7;
       for(let i=0;i<offset;i++){const spacer=create(grid,"span","nc-calendar-spacer");spacer.setAttribute("aria-hidden","true");}
       for(let day=1;day<=new Date(state.year,state.month+1,0).getDate();day++){

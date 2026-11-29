@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const catalogs = require("../locales/index.js");
-const { initializeLanguage, language, languages, resolveLanguage, tr, navigatorHeadings } = require("../localization.js");
+const { initializeLanguage, language, languages, languageNames, applyLanguagePreference, resolveLanguage, tr, navigatorHeadings } = require("../localization.js");
 
 for (const [appLocale, expected] of Object.entries({
   "zh-CN": "zh", "zh-Hans": "zh", "zh-Hant": "zh-TW", "zh-HK": "zh-TW",
@@ -13,6 +13,13 @@ assert.equal(resolveLanguage(undefined), "en");
 initializeLanguage({ getLanguage: () => "fr-CA", moment: { locale: () => "ja" } });
 assert.equal(language(), "fr");
 assert.equal(tr("首页"), "Accueil");
+assert.equal(applyLanguagePreference("ja"), "ja");
+assert.equal(tr("首页"), "ホーム");
+assert.equal(applyLanguagePreference("auto"), "auto");
+assert.equal(language(), "fr");
+assert.equal(applyLanguagePreference("invalid"), "auto");
+assert.equal(language(), "fr");
+assert.deepEqual(Object.keys(languageNames).sort(), [...languages].sort());
 initializeLanguage({ getLanguage: () => "", moment: { locale: () => "ja" } });
 assert.equal(language(), "en");
 assert.equal(tr("收藏"), "Favorites");

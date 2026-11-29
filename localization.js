@@ -1,6 +1,7 @@
 "use strict";
 
 const catalogs = require("./locales/index.js");
+let obsidianLanguage = "en";
 let currentLanguage = "en";
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const dateFormats = new Map();
@@ -16,7 +17,7 @@ function resolveLanguage(value) {
 
 function initializeLanguage(obsidian) {
   if (typeof obsidian.getLanguage === "function") {
-    currentLanguage = resolveLanguage(obsidian.getLanguage());
+    currentLanguage = obsidianLanguage = resolveLanguage(obsidian.getLanguage());
     return;
   }
   // Obsidian before 1.8.7 stored the configured app language locally.
@@ -26,7 +27,7 @@ function initializeLanguage(obsidian) {
   } catch {
     // Storage can be unavailable in restricted contexts.
   }
-  currentLanguage = resolveLanguage(configuredLanguage || obsidian.moment?.locale?.());
+  currentLanguage = obsidianLanguage = resolveLanguage(configuredLanguage || obsidian.moment?.locale?.());
 }
 
 function language() {
@@ -54,10 +55,21 @@ function dateLabel(date, options) {
 }
 
 const languages = ["zh", ...Object.keys(catalogs)];
+const languageNames = Object.freeze({
+  zh: "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
+  de: "Deutsch", fr: "Français", es: "Español", pt: "Português"
+});
+function applyLanguagePreference(value) {
+  const preference = languages.includes(value) ? value : "auto";
+  currentLanguage = preference === "auto" ? obsidianLanguage : preference;
+  return preference;
+}
 const navigatorHeadings = new Set(languages.map(locale => tr("## 自动导航", {}, locale)));
 
 module.exports = {
   languages,
+  languageNames,
+  applyLanguagePreference,
   navigatorHeadings,
   dateLabel,
   formatText,

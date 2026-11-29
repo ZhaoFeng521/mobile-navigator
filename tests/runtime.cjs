@@ -281,6 +281,7 @@ async function main() {
         setButtonText(text) { this.el.textContent = text; return this; }
         setCta() { this.el.classList.add("mod-cta"); return this; }
         setWarning() { this.el.classList.add("mod-warning"); return this; }
+        setDisabled(disabled) { this.el.disabled = disabled; return this; }
         setValue(value) { if (this.el.type === "checkbox") this.el.checked = value; else this.el.value = value; return this; }
         setPlaceholder(value) { this.el.placeholder = value; return this; }
         addOption(value, label) { this.el.createEl("option", { text: label, attr: { value } }); return this; }

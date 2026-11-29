@@ -12,7 +12,7 @@ O Mobile Home oferece uma página inicial multiplataforma de navegação de arqu
 - **Pastas de filtro.** Na página inicial, toque em "Novo" ao lado de "Pastas de filtro" e escolha tags ou o status da nota. Use "Mais condições" para refinar os resultados por escopo de pasta, propriedades e links. Dê um nome ao filtro e toque em "Salvar e visualizar" para abrir as notas correspondentes diretamente do início na próxima vez.
 - **Três modos de visualização.** Abra "Exibição" na barra de ferramentas da pasta para escolher entre visualização em ícones, lista ou cartões e ajustar o tamanho dos itens. As visualizações em lista e cartões podem exibir trechos das notas e prévias de imagens, com ordenação por nome, data de criação ou data de modificação.
 - **Captura rápida.** Toque no botão de novo na página inicial para começar uma nota rápida ou nota diária; dentro de uma pasta, crie uma nota diretamente nesse diretório.
-- **Idioma da interface.** O plugin acompanha o idioma configurado no Obsidian. Se o idioma não for compatível ou não estiver configurado, a interface é exibida em inglês.
+- **Idioma da interface.** Por padrão, o Mobile Home segue o idioma do Obsidian e usa inglês quando não há um idioma compatível. Para escolher outro idioma, abra as configurações do Mobile Home e acesse Início → Versão do plugin → Idioma da interface. Depois, reative o plugin ou reinicie o Obsidian.
 
 ## Interface móvel
 

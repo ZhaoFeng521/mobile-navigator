@@ -12,7 +12,7 @@ Mobile Home provides a cross-device file navigation home page for Obsidian. From
 - **Filter folders.** Tap "New" next to "Filter folders" on the home page and choose tags or note status. Use "More conditions" to narrow results by folder scope, properties, and links. Name your filter and tap "Save and view" to open matching notes straight from the home page next time.
 - **Three Browsing Views.** Open "View mode" in the folder toolbar to switch between icon, list, and card views and adjust item size. List and card views can show note excerpts and image previews, and items can be sorted by name, created time, or modified time.
 - **Quick Capture.** Tap the new button on the home page to start a quick note or daily note, or create a note directly inside the current folder while browsing.
-- **Interface language.** The plugin follows Obsidian’s language setting and uses English when the language is unsupported or unset.
+- **Interface language.** Mobile Home follows Obsidian’s language by default and uses English if that language is unsupported or unset. To choose a different language, open Home → Plugin version → Interface language in Mobile Home settings, then re-enable the plugin or restart Obsidian.
 
 ## Mobile Interface
 

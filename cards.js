@@ -1,14 +1,14 @@
 "use strict";
-const { tr, language, dateLabel, navigatorHeadings } = require("./localization.js");
+const { tr, language, languages, languageNames, dateLabel, navigatorHeadings } = require("./localization.js");
 
 // Local extension of Auto Navigator Pages 0.1.3. The managed-page marker stays
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "navigator-cards-view";
 const DEFAULTS = { showEmptyFolders: false, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250 };
-const MOBILE_CHROME_MODES = [["hidden", tr("始终隐藏")], ["visible", tr("始终显示")], ["floating", tr("浮动（跟随 Obsidian）")]];
-const SKINS = [["paper", tr("纸页书架")], ["round", tr("轻盈圆角")], ["gallery", tr("无框画廊")], ["cabinet", tr("方格资料柜")], ["soft", tr("柔和圆润")], ["theme", tr("经典布局")]];
-const COLOR_STYLES = [["theme", tr("跟随 Obsidian")], ["sage", tr("雾绿")], ["lavender", tr("柔紫")], ["sand", tr("暖纸")], ["blue", tr("雾蓝")]];
+const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
+const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["cabinet", "方格资料柜"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
+const COLOR_STYLES = [["theme", "跟随 Obsidian"], ["sage", "雾绿"], ["lavender", "柔紫"], ["sand", "暖纸"], ["blue", "雾蓝"]];
 function normalizeAppearance(settings) {
   if (!SKINS.some(([value]) => value === settings.skin)) settings.skin = DEFAULTS.skin;
   // Legacy skins carried both shape and palette. Migrate only when no separate
@@ -47,9 +47,9 @@ const FILE_TYPES = [
   ["md", "Markdown · MD"], ["canvas", "Canvas"], ["pdf", "PDF"], ["base", "Bases · BASE"], ["excalidraw", "Excalidraw"],
   ...["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif", "mp3", "wav", "m4a", "ogg", "flac", "webm", "3gp", "mp4", "mkv", "mov", "ogv", "txt"].map(extension => [extension, extension.toUpperCase()])
 ];
-const ICON_SIZES = [["large", tr("大")], ["medium", tr("中")], ["small", tr("小")]];
-const VIEW_LAYOUTS = [["horizontal", tr("图标视图"), "layout-grid"], ["vertical", tr("列表视图"), "list"], ["cards", tr("卡片视图"), "panels-top-left"]];
-const FOLDER_ICON_STYLES = [["flat", tr("平面")], ["outline", tr("线框")], ["rounded", tr("圆润")], ["duotone", tr("双色")], ["layered", tr("叠层")], ["soft", tr("柔光")], ["3d", tr("立体")], ["glass", tr("玻璃")]];
+const ICON_SIZES = [["large", "大"], ["medium", "中"], ["small", "小"]];
+const VIEW_LAYOUTS = [["horizontal", "图标视图", "layout-grid"], ["vertical", "列表视图", "list"], ["cards", "卡片视图", "panels-top-left"]];
+const FOLDER_ICON_STYLES = [["flat", "平面"], ["outline", "线框"], ["rounded", "圆润"], ["duotone", "双色"], ["layered", "叠层"], ["soft", "柔光"], ["3d", "立体"], ["glass", "玻璃"]];
 const validFolderColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 function applyFolderColor(container, settings) {
   container.style.setProperty("--nc-folder-color", settings.folderIconColorMode === "custom" ? settings.folderIconColor : "var(--interactive-accent)");
@@ -125,10 +125,13 @@ function folderGlyph(parent, style) {
   }
   return svg;
 }
-const SORT_LABELS = { name: tr("首字母"), created: tr("创建时间"), modified: tr("修改时间") };
-const COLORS = { red: { label: tr("红色"), value: "#b98683" }, yellow: { label: tr("黄色"), value: "#baa36b" }, blue: { label: tr("蓝色"), value: "#7e9caf" } };
-const QUICK_FILTERS = [["all", tr("所有")], ["recent", tr("最近")], ["md", tr("MD 文件")], ["pdf", tr("PDF 文件")], ["canvas", tr("Canvas 文件")], ...Object.entries(COLORS).map(([color, info]) => [color, tr("{0}标记", [info.label])])];
-const RECENT_GROUPS = [tr("最近三天"), tr("最近一周"), tr("最近一个月")];
+const SORT_LABELS = { name: "首字母", created: "创建时间", modified: "修改时间" };
+const COLORS = { red: { label: "红色", value: "#b98683" }, yellow: { label: "黄色", value: "#baa36b" }, blue: { label: "蓝色", value: "#7e9caf" } };
+function quickFilterChoices() {
+  return [["all", tr("所有")], ["recent", tr("最近")], ["md", tr("MD 文件")], ["pdf", tr("PDF 文件")], ["canvas", tr("Canvas 文件")],
+    ...Object.entries(COLORS).map(([color, info]) => [color, tr("{0}标记", [tr(info.label)])])];
+}
+const RECENT_GROUPS = ["最近三天", "最近一周", "最近一个月"];
 
 function recentBucket(timestamp, now) {
   const age = now - timestamp;
@@ -215,7 +218,7 @@ function colorDot(parent, color) {
   if (!COLORS[color]) return;
   const dot = element(parent, "span", `nc-tag-dot nc-tag-${color}`);
   dot.style.backgroundColor = COLORS[color].value;
-  dot.setAttribute("aria-label", tr("{0}标记", [COLORS[color].label]));
+  dot.setAttribute("aria-label", tr("{0}标记", [tr(COLORS[color].label)]));
 }
 function cardColor(card, color) {
   if (!COLORS[color]) return;
@@ -299,7 +302,7 @@ class CardsPopover {
     const row = element(this.el, "div", "nc-swatch-row");
     row.setAttribute("role", "group"); row.setAttribute("aria-label", filter ? tr("颜色筛选") : tr("颜色标记"));
     for (const [color, info] of Object.entries(COLORS)) {
-      const label = filter ? tr("{0}筛选", [info.label]) : tr("{0}标记", [info.label]);
+      const label = filter ? tr("{0}筛选", [tr(info.label)]) : tr("{0}标记", [tr(info.label)]);
       const swatch = button(row, label, null, () => this.pick(() => callback(selected === color ? "" : color)), "nc-swatch-button");
       swatch.removeAttribute("title"); swatch.querySelector(".nc-button-label").remove();
       swatch.setAttribute("aria-pressed", String(selected === color));
@@ -771,6 +774,30 @@ function enhance(BasePlugin, core) {
       };
       const version = group("home", tr("插件版本"));
       new Setting(version).setName(tr("当前版本 {0}", [this.plugin.manifest.version]));
+      const languageHelp = tr("更改后重新启用插件或重启 Obsidian 即可生效。");
+      new Setting(version)
+        .setName(tr("界面语言"))
+        .setDesc(languageHelp)
+        .addDropdown(dropdown => {
+          dropdown.addOption("auto", tr("跟随 Obsidian"));
+          for (const locale of languages) dropdown.addOption(locale, languageNames[locale]);
+          dropdown.setValue(this.plugin.settings.interfaceLanguage).onChange(async value => {
+            const previous = this.plugin.settings.interfaceLanguage;
+            if (value === previous) return;
+            dropdown.setDisabled(true);
+            this.plugin.settings.interfaceLanguage = value;
+            try {
+              await this.plugin.saveSettings();
+              new Notice(languageHelp);
+            } catch (error) {
+              this.plugin.settings.interfaceLanguage = previous;
+              dropdown.setValue(previous);
+              new Notice(tr("保存失败：{0}", [error.message]));
+            } finally {
+              dropdown.setDisabled(false);
+            }
+          });
+        });
       const fundingUrl = this.plugin.manifest.fundingUrl;
       if (typeof fundingUrl === "string" && fundingUrl) {
         const support = new Setting(version).setName(tr("支持开发"));
@@ -803,24 +830,24 @@ function enhance(BasePlugin, core) {
       new Setting(pages).setName(tr("删除全部导航页")).setDesc(tr("包含 Home 和孤立导航页。移至 .trash 后暂停自动生成，不删除普通笔记。")).addButton(b => b.setButtonText(tr("删除全部导航页…")).setWarning().onClick(() => this.plugin.deleteAllNavigatorPages()));
       const display = group("display", tr("卡片与文件列表"));
       new Setting(display).setName(tr("颜色风格")).setDesc(tr("独立选择雾绿、柔紫、暖纸、雾蓝或跟随 Obsidian；自动适配浅色与深色，不改变布局和卡片形状。")).addDropdown(d => {
-        for (const [value, label] of COLOR_STYLES) d.addOption(value, label);
+        for (const [value, label] of COLOR_STYLES) d.addOption(value, tr(label));
         d.setValue(this.plugin.settings.colorStyle).onChange(value => this.plugin.setColorStyle(value));
       });
       new Setting(display).setName(tr("UI 风格")).setDesc(tr("选择圆角、方格、纸页或无框画廊等排版，与上方颜色风格自由组合。只影响插件的导航页面。")).addDropdown(d => {
-        for (const [value, label] of SKINS) d.addOption(value, label);
+        for (const [value, label] of SKINS) d.addOption(value, tr(label));
         d.setValue(this.plugin.settings.skin).onChange(value => this.plugin.setSkin(value));
       });
       new Setting(display).setName(tr("浏览视图")).setDesc(tr("选择图标、列表或首图加正文的卡片，也可在导航页的“显示”菜单切换。")).addDropdown(d => {
-        for (const [layout, label] of VIEW_LAYOUTS) d.addOption(layout, label);
+        for (const [layout, label] of VIEW_LAYOUTS) d.addOption(layout, tr(label));
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
       });
       new Setting(display).setName(tr("显示文件和文件夹操作按钮")).setDesc(tr("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。")).addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
       new Setting(display).setName(tr("图标视图大小")).setDesc(tr("手机小／中／大分别每行显示 4／3／2 个项目，也可在导航页的“显示”菜单调整；列表视图不受影响。")).addDropdown(d => {
-        for (const [size, label] of ICON_SIZES) d.addOption(size, label);
+        for (const [size, label] of ICON_SIZES) d.addOption(size, tr(label));
         d.setValue(this.plugin.settings.iconSize).onChange(value => this.plugin.setIconSize(value));
       });
       new Setting(display).setName(tr("卡片视图大小")).setDesc(tr("通常小、中、大显示约 6、10、14 行正文；方格资料柜采用单列条目，分别约 2、3、5 行。其余皮肤手机小／中为双列、大为单列；无框画廊的文字封面按比例裁切。")).addDropdown(d => {
-        for (const [size, label] of ICON_SIZES) d.addOption(size, label);
+        for (const [size, label] of ICON_SIZES) d.addOption(size, tr(label));
         d.setValue(this.plugin.settings.cardSize).onChange(value => this.plugin.setCardSize(value));
       });
       const widthSetting = new Setting(display).setName(tr("浏览区域宽度")).setDesc(tr("三种视图共用，默认铺满导航页。拖动滑条或点击按钮调整两侧留白。"));
@@ -894,7 +921,8 @@ function enhance(BasePlugin, core) {
       // Keep the native color picker beside its mode selector in both layouts.
       palette.controlEl.appendChild(custom);
       colorInput.addEventListener("input", () => changeFolderAppearance({ color: colorInput.value }).catch(error => new Notice(tr("图标颜色保存失败：{0}", [error.message]))));
-      for (const [style, label] of FOLDER_ICON_STYLES) {
+      for (const [style, labelKey] of FOLDER_ICON_STYLES) {
+        const label = tr(labelKey);
         const choice = button(gallery, label, null, () => changeFolderAppearance({ style }), "nc-folder-style-choice");
         choice.dataset.style = style; choice.setAttribute("aria-label", tr("文件夹图标：{0}", [label]));
         const preview = element(choice, "span", "nc-folder-style-preview"); folderGlyph(preview, style);
@@ -1055,7 +1083,7 @@ function enhance(BasePlugin, core) {
       const input=searchRow.querySelector('input');input.placeholder=this.folderPath?tr("搜索当前文件夹"):this.navigationView==='filtered'?tr("搜索筛选结果"):tr("搜索全部文件");input.setAttribute('aria-label',input.placeholder);setIcon(element(searchRow,'span','nc-desktop-search-icon'),'search');
       actions.querySelector('.nc-search-toggle')?.remove();actions.querySelector('.nc-display-button')?.remove();
       const layouts=element(actions,'div','nc-desktop-views');layouts.setAttribute('role','group');layouts.setAttribute('aria-label',tr("显示方式"));actions.prepend(layouts);
-      for(const [id,label,icon]of VIEW_LAYOUTS){const b=button(layouts,label,icon,()=>this.plugin.setFolderLayout(id),'nc-desktop-view');b.querySelector('.nc-button-label').remove();b.setAttribute('aria-pressed',String(this.plugin.settings.folderLayout===id));b.title=label;}
+      for(const [id,labelKey,icon]of VIEW_LAYOUTS){const label=tr(labelKey);const b=button(layouts,label,icon,()=>this.plugin.setFolderLayout(id),'nc-desktop-view');b.querySelector('.nc-button-label').remove();b.setAttribute('aria-pressed',String(this.plugin.settings.folderLayout===id));b.title=label;}
       button(actions,tr("显示设置"),'sliders-horizontal',event=>this.plugin.showDisplayMenu(event.currentTarget),'nc-desktop-display-settings');
       const sort=actions.querySelector('.nc-sort-button');sort.hidden=false;element(sort,'span','nc-button-label',tr("排序"));
       const home=!this.folderPath&&!this.navigationView;
@@ -1343,7 +1371,7 @@ function enhance(BasePlugin, core) {
         const notes = node.directNotes.filter(file => recentBucket(file.stat?.mtime, now) === bucket && (!query || this.noteTitle(file).toLocaleLowerCase().includes(query)));
         if (!notes.length) return;
         const group = element(content, "section", "nc-recent-group");
-        element(group, "h2", "nc-recent-heading", title);
+        element(group, "h2", "nc-recent-heading", tr(title));
         this.renderItems(group, { ...node, childFolders: [], directNotes: notes }, query);
         groups++;
       });
@@ -1478,8 +1506,8 @@ function enhance(BasePlugin, core) {
       const order = this.plugin.settings.sortBy === "name"
         ? (this.plugin.settings.sortDirection === "asc" ? "A → Z" : "Z → A")
         : (this.plugin.settings.sortDirection === "desc" ? tr("新 → 旧") : tr("旧 → 新"));
-      display.title = currentView[1];
-      const settings = button(actions, tr("排序"), "arrow-down-wide-narrow", event => this.plugin.showDisplayMenu(event.currentTarget,true), "nc-icon-button nc-sort-button");settings.querySelector(".nc-button-label").remove();settings.title=`${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
+      display.title = tr(currentView[1]);
+      const settings = button(actions, tr("排序"), "arrow-down-wide-narrow", event => this.plugin.showDisplayMenu(event.currentTarget,true), "nc-icon-button nc-sort-button");settings.querySelector(".nc-button-label").remove();settings.title=`${tr(SORT_LABELS[this.plugin.settings.sortBy])} · ${order}`;
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
       const breadcrumbs = page.querySelector(":scope > .nc-breadcrumbs");
@@ -1503,7 +1531,7 @@ function enhance(BasePlugin, core) {
       button(searchRow, tr("关闭搜索"), "x", () => toggleSearch(false), "nc-icon-button");
       const quickBar = element(page, "div", "nc-quick-filters");
       quickBar.setAttribute("role", "group"); quickBar.setAttribute("aria-label", tr("快捷筛选"));
-      const quickButtons = QUICK_FILTERS.map(([value, label]) => {
+      const quickButtons = quickFilterChoices().map(([value, label]) => {
         const choice = button(quickBar, label, null, () => chooseFilter(value), `nc-quick-filter${COLORS[value] ? " nc-quick-color" : ""}`);
         choice.dataset.filter = value;
         if (COLORS[value]) {
@@ -1989,7 +2017,6 @@ function enhance(BasePlugin, core) {
       this.markdownRecoveryAgain = false;
       this.navigatorChecks = new Map();
       this.startupHomepagePending = false;
-      this.nameCollator = new Intl.Collator(language() === "zh" ? "zh-CN-u-co-pinyin" : language(), { numeric: true, sensitivity: "base" });
     }
     t(key, vars = {}) {
       if (key === "ribbonOpenHome" && this.settings.cardNavigation) return tr("打开Mobile Home");
@@ -2005,6 +2032,7 @@ function enhance(BasePlugin, core) {
     }
     async loadSettings() {
       await super.loadSettings();
+      this.nameCollator = new Intl.Collator(language() === "zh" ? "zh-CN-u-co-pinyin" : language(), { numeric: true, sensitivity: "base" });
       this.settings.cardNavigation = true;
       this.settings.nodeFolder = { ...this.settings.nodeFolder, enabled: false };
       this.settings = { ...this.settings, ...Object.fromEntries(Object.entries(DEFAULTS).map(([key, fallback]) => [key, this.settings[key] ?? fallback])) };

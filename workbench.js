@@ -1,17 +1,18 @@
 "use strict";
-const { tr, dateLabel } = require("./localization.js");
+const { tr, languages, dateLabel } = require("./localization.js");
 const { Modal, Notice, Setting, TFile, TFolder, setIcon } = require("obsidian");
-const DIARY_TEMPLATE = [
+const defaultDiaryTemplate = (locale) => [
   "---\ntype: daily\ndate: {{date}}\n---\n# {{date}} {{weekday}}",
-  tr("## 今日计划"), "- [ ] ", tr("## 今日记录"), tr("## 今日回顾"), ""
+  tr("## 今日计划", {}, locale), "- [ ] ", tr("## 今日记录", {}, locale), tr("## 今日回顾", {}, locale), ""
 ].join("\n\n");
-const MODULES = [["shortcuts", tr("快捷入口")], ["plugins", tr("插件快捷入口")]];
+const defaultDiaryTemplates = new Set(languages.map(defaultDiaryTemplate));
+const MODULES = [["shortcuts", "快捷入口"], ["plugins", "插件快捷入口"]];
 const VIEWS = { folders: "所有文件夹", notes: "笔记", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" };
 const ICONS = ["calendar-days", "check-square", "columns-3", "layout-dashboard", "file-text", "folder", "star", "zap"];
-const SHORTCUTS = [["tagged", tr("颜色标记")], ["random", tr("随机回顾")]];
-const CONFIG = { modules: [tr("自定义工作台"), "workbenchModules"], shortcuts: [tr("快捷入口自定义"), "workbenchFolders"], folders: [tr("常用目录"), "workbenchFolders"], pinned: [tr("置顶笔记"), "workbenchPinned"], plugins: [tr("插件快捷入口"), "workbenchCommands"] };
-const LANDSCAPE_MODULES = [["tasks",tr("待办清单"),"list-checks"],["reading",tr("继续阅读"),"book-open"],["folders",tr("常用目录"),"folder"],["recent",tr("最近编辑"),"history"],["queue",tr("待读队列"),"bookmark"]];
-const DEFAULTS = { homeLandscapeReadingCount: 4, homeLayoutMode: "auto", homeLandscapeModules: ["tasks","reading","folders","recent"], workbenchEnabled: true, bottomNavLast: "favorites", diaryFolder: "日记", diaryTemplate: DIARY_TEMPLATE, diaryTemplatePath: "", quickNoteFolder: "速记", workbenchModules: MODULES.map(([id]) => id), workbenchShortcuts: SHORTCUTS.map(([id]) => id), workbenchPinned: [], workbenchFolders: [], workbenchCommands: [], lastOpenedNote: "", workbenchViewPaths: {} };
+const SHORTCUTS = [["tagged", "颜色标记"], ["random", "随机回顾"]];
+const CONFIG = { modules: ["自定义工作台", "workbenchModules"], shortcuts: ["快捷入口自定义", "workbenchFolders"], folders: ["常用目录", "workbenchFolders"], pinned: ["置顶笔记", "workbenchPinned"], plugins: ["插件快捷入口", "workbenchCommands"] };
+const LANDSCAPE_MODULES = [["tasks","待办清单","list-checks"],["reading","继续阅读","book-open"],["folders","常用目录","folder"],["recent","最近编辑","history"],["queue","待读队列","bookmark"]];
+const DEFAULTS = { homeLandscapeReadingCount: 4, homeLayoutMode: "auto", homeLandscapeModules: ["tasks","reading","folders","recent"], workbenchEnabled: true, bottomNavLast: "favorites", diaryFolder: "日记", diaryTemplatePath: "", quickNoteFolder: "速记", workbenchModules: MODULES.map(([id]) => id), workbenchShortcuts: SHORTCUTS.map(([id]) => id), workbenchPinned: [], workbenchFolders: [], workbenchCommands: [], lastOpenedNote: "", workbenchViewPaths: {} };
 function el(parent, tag, cls, text) {
   const node = parent.ownerDocument.createElement(tag); if (cls) node.className = cls;
   if (text !== undefined) node.textContent = text; parent.appendChild(node); return node;
@@ -73,7 +74,7 @@ class CustomizeModal extends Modal {
   constructor(service, scope = "modules") { super(service.app); this.service = service; this.customizationScope = scope; }
   onOpen() {
     const settings = this.service.plugin.settings, [title, key] = CONFIG[this.customizationScope];
-    this.key = key; modalLayout(this, title);
+    this.key = key; modalLayout(this, tr(title));
     if (this.customizationScope === "modules") {
       this.enabled = new Set(settings.workbenchModules);
       this.order = [...settings.workbenchModules, ...MODULES.map(([id]) => id).filter(id => !this.enabled.has(id))];
@@ -84,7 +85,7 @@ class CustomizeModal extends Modal {
       if (this.customizationScope === "shortcuts") {
         this.shortcuts = new Set(settings.workbenchShortcuts);
         for (const [id, name] of SHORTCUTS) {
-          const label = el(this.contentEl, "label", "nc-wb-config-row"); const input = el(label, "input"); input.type = "checkbox"; input.checked = this.shortcuts.has(id); el(label, "span", "", name);
+          const label = el(this.contentEl, "label", "nc-wb-config-row"); const input = el(label, "input"); input.type = "checkbox"; input.checked = this.shortcuts.has(id); el(label, "span", "", tr(name));
           input.addEventListener("change", () => input.checked ? this.shortcuts.add(id) : this.shortcuts.delete(id));
         }
         el(this.contentEl, "h3", "", tr("常用目录"));
@@ -115,7 +116,7 @@ class CustomizeModal extends Modal {
     for (const [step, label, icon] of [[-1, tr("上移"), "arrow-up"], [1, tr("下移"), "arrow-down"]]) {
       const b = action(row, label, icon, () => { const target = index + step; [values[index], values[target]] = [values[target], values[index]]; render.call(this); });
       const item = this.customizationScope === "modules"
-        ? MODULES.find(([id]) => id === values[index])[1]
+        ? tr(MODULES.find(([id]) => id === values[index])[1])
         : typeof values[index] === "string" ? values[index] : values[index].name;
       b.setAttribute("aria-label", tr("{0}{1}", [label, item]));
       b.disabled = index + step < 0 || index + step >= values.length;
@@ -125,7 +126,7 @@ class CustomizeModal extends Modal {
     this.list.replaceChildren();
     this.order.forEach((id, index) => {
       const row = el(this.list, "div", "nc-wb-config-row"), label = el(row, "label"), input = el(label, "input"); input.type = "checkbox"; input.checked = this.enabled.has(id);
-      el(label, "span", "", MODULES.find(([key]) => key === id)[1]);
+      el(label, "span", "", tr(MODULES.find(([key]) => key === id)[1]));
       input.addEventListener("change", () => input.checked ? this.enabled.add(id) : this.enabled.delete(id));
       this.moveButtons(row, index, this.order, this.renderModules);
     });
@@ -160,7 +161,7 @@ class WorkbenchService {
     for (const [key, value] of Object.entries(DEFAULTS)) if (s[key] === undefined || s[key] === null) s[key] = Array.isArray(value) ? [...value] : value;
     if (typeof s.workbenchEnabled !== "boolean") s.workbenchEnabled = true;
     for (const key of ["diaryFolder", "quickNoteFolder"]) { try { s[key] = folderPath(s[key]); } catch { s[key] = DEFAULTS[key]; } }
-    if (typeof s.diaryTemplate !== "string" || !s.diaryTemplate.trim()) s.diaryTemplate = DIARY_TEMPLATE;
+    if (typeof s.diaryTemplate !== "string" || !s.diaryTemplate.trim() || defaultDiaryTemplates.has(s.diaryTemplate)) s.diaryTemplate = defaultDiaryTemplate();
     if (typeof s.diaryTemplatePath !== "string") s.diaryTemplatePath = "";
     s.workbenchShortcuts = Array.isArray(s.workbenchShortcuts) ? [...new Set(s.workbenchShortcuts.filter(id => SHORTCUTS.some(([key]) => key === id)))] : [...DEFAULTS.workbenchShortcuts];
     for (const key of ["workbenchPinned", "workbenchFolders"]) s[key] = Array.isArray(s[key]) ? [...new Set(s[key].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()))] : [];
@@ -225,7 +226,7 @@ class WorkbenchService {
     const info = stamp(now), folder = folderPath(options.folder ?? this.plugin.settings.diaryFolder), path = `${folder ? folder + "/" : ""}${info.date}.md`;
     const file = await this.run(async () => {
       const existing = this.assertDestination(path); if (existing) return existing;
-      let template = this.plugin.settings.diaryTemplate || DIARY_TEMPLATE;
+      let template = this.plugin.settings.diaryTemplate || defaultDiaryTemplate();
       if (this.plugin.settings.diaryTemplatePath) {
         const source = this.app.vault.getAbstractFileByPath(this.plugin.settings.diaryTemplatePath);
         if (!(source instanceof TFile) || source.extension !== "md") throw new Error(tr("日记模板已不存在，请在设置中重新选择或打开模板。"));
@@ -318,7 +319,7 @@ class WorkbenchService {
         const path = `${folder}/日记模板${index === 1 ? "" : "-" + index}.md`;
         if (this.app.vault.getAbstractFileByPath(path)) continue;
         this.assertDestination(path);
-        const file = await this.create(path, this.plugin.settings.diaryTemplate || DIARY_TEMPLATE);
+        const file = await this.create(path, this.plugin.settings.diaryTemplate || defaultDiaryTemplate());
         const before = this.plugin.settings.diaryTemplatePath; this.plugin.settings.diaryTemplatePath = path;
         try { await this.plugin.saveSettings(); } catch (error) { this.plugin.settings.diaryTemplatePath = before; throw error; }
         this.plugin.scheduleViewRefresh(); return file;
@@ -418,4 +419,4 @@ class WorkbenchService {
     return this.widgets.render(block, parent, model.widgets);
   }
 }
-module.exports = { WorkbenchService, DIARY_TEMPLATE, folderPath, stamp };
+module.exports = { WorkbenchService, folderPath, stamp };
