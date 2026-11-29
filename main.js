@@ -4147,7 +4147,6 @@ function enhance(BasePlugin, core) {
       button(widthButtons, tr("铺满"), null, () => saveWidth(100)); updateWidth(this.plugin.settings.navigationWidth);
       widthSlider.addEventListener("input", () => saveWidth(Number(widthSlider.value)).catch(error => new Notice(tr("宽度未保存：{0}", [error.message]))));
       const textSetting = new Setting(display).setName(tr("文字大小")).setDesc(tr("拖动滑条或点击刻度，调整名称、日期、预览和工具栏文字。三种视图均生效，默认 100%。"));
-      textSetting.controlEl.classList.add("nc-text-size-setting-control");
       const textControl = element(textSetting.controlEl, "div", "nc-text-size-control");
       const textValue = element(textControl, "output", "nc-text-size-value");
       textValue.setAttribute("aria-live", "polite");
