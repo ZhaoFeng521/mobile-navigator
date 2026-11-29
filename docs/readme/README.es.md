@@ -4,13 +4,15 @@
 
 Mobile Navigator ofrece una página de inicio multiplataforma para navegar por los archivos de Obsidian. Desde el inicio puedes abrir Todos los archivos, Favoritos y las categorías de Markdown, PDF y Canvas, fijar carpetas frecuentes en la pantalla principal o guardar criterios como etiquetas y estado de las notas como carpetas de filtro. Al explorar archivos puedes alternar entre las vistas de iconos, lista y tarjetas, así como crear notas nuevas directamente en la carpeta actual. Los teléfonos usan un diseño móvil, mientras que ordenadores y tabletas usan un diseño de escritorio.
 
+<a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Apoyar el desarrollo en Buy Me a Coffee" width="160"></a>
+
 ## Funciones
 
 - **Inicio y favoritos.** Abre la página de inicio de navegación desde la barra lateral izquierda. Pulsa «Añadir» junto a «Carpetas favoritas» para colocar tus directorios habituales en el inicio. También puedes establecer la página de navegación como inicio predeterminado en los ajustes del complemento.
 - **Carpetas de filtro.** En el inicio, pulsa «Nuevo» junto a «Carpetas de filtro» y elige etiquetas o el estado de la nota. Usa «Más condiciones» para acotar los resultados por ámbito de carpeta, propiedades y enlaces. Ponle un nombre al filtro y pulsa «Guardar y ver» para abrir las notas coincidentes directamente desde el inicio la próxima vez.
 - **Tres vistas de navegación.** Abre «Visualización» en la barra de herramientas de la carpeta para elegir entre vista de iconos, lista o tarjetas y ajustar el tamaño de los elementos. Las vistas de lista y tarjetas pueden mostrar resúmenes de notas y vistas previas de imágenes, y permiten ordenar por nombre, fecha de creación o fecha de modificación.
 - **Captura rápida.** Pulsa el botón de nuevo en el inicio para empezar una nota rápida o una nota diaria; dentro de una carpeta, crea una nota directamente en ese directorio.
-- **Idioma de la interfaz.** La versión de desarrollo sigue el idioma configurado en Obsidian. Si no se ha configurado un idioma compatible, la interfaz se muestra en inglés.
+- **Idioma de la interfaz.** El complemento sigue el idioma configurado en Obsidian. Si no se ha configurado un idioma compatible, la interfaz se muestra en inglés.
 
 ## Interfaz móvil
 

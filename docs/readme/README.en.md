@@ -4,13 +4,15 @@
 
 Mobile Navigator provides a cross-device file navigation home page for Obsidian. From the home page, you can open All Files, Favorites, and Markdown, PDF, or Canvas categories, pin frequently used folders to Home, or save criteria such as tags and note status as Filter folders. While browsing, you can switch between icon, list, and card views and create new notes directly in the current folder. Phones use a mobile layout, while desktops and tablets use a desktop layout.
 
+<a href="https://buymeacoffee.com/zhaofeng"><img src="../images/buy-me-a-coffee.png" alt="Support development on Buy Me a Coffee" width="160"></a>
+
 ## Features
 
 - **Home & Favorites.** Open the navigation home page from the left ribbon. Tap "Add" next to "Favorite Folders" to place frequently used folders on the home page. You can also set the navigation page as your default home page in plugin settings.
 - **Filter folders.** Tap "New" next to "Filter folders" on the home page and choose tags or note status. Use "More conditions" to narrow results by folder scope, properties, and links. Name your filter and tap "Save and view" to open matching notes straight from the home page next time.
 - **Three Browsing Views.** Open "View mode" in the folder toolbar to switch between icon, list, and card views and adjust item size. List and card views can show note excerpts and image previews, and items can be sorted by name, created time, or modified time.
 - **Quick Capture.** Tap the new button on the home page to start a quick note or daily note, or create a note directly inside the current folder while browsing.
-- **Interface language.** The development build follows Obsidian’s language setting and uses English when the language is unsupported or unset.
+- **Interface language.** The plugin follows Obsidian’s language setting and uses English when the language is unsupported or unset.
 
 ## Mobile Interface
 
