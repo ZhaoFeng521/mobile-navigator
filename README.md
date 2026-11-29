@@ -4,6 +4,8 @@
 
 Mobile Home 为 Obsidian 提供专为手机设计的首页和文件浏览界面，也适配平板和电脑。
 
+Mobile Home is a mobile-first home screen and file browser for Obsidian, with icon, list, and card views, favorites, saved filters, and quick capture. It also works on tablets and desktops.
+
 <a href="https://buymeacoffee.com/zhaofeng"><img src="./docs/images/buy-me-a-coffee.png" alt="在 Buy Me a Coffee 支持开发" width="160"></a>
 
 ## 功能
@@ -24,11 +26,18 @@ Mobile Home 为 Obsidian 提供专为手机设计的首页和文件浏览界面�
 | --- | --- | --- |
 | ![含文字摘要和图片预览的笔记列表](./docs/images/mobile-list-view.jpg) | ![含封面和内容摘要的双列笔记卡片](./docs/images/mobile-card-view.jpg) | ![切换图标、列表、卡片视图以及项目大小](./docs/images/mobile-display-options.jpg) |
 
-## 安装
+## 安装与使用 / Installation and Usage
 
-在 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css`，放入笔记库的 `.obsidian/plugins/navigator-cards/`。重启 Obsidian，在「设置 → 第三方插件」中启用 Mobile Home。
+- **安装。** 在 Obsidian 的「设置 → 第三方插件 → 浏览」中搜索 **Mobile Home**。手动安装时，从 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css` 到笔记库的 `.obsidian/plugins/navigator-cards/`，重启 Obsidian 并启用插件。手动更新时请保留 `data.json`。
+- **使用。** 启用插件后，在命令面板搜索 **Mobile Home**，运行打开导航的命令。点击「所有文件」浏览，或在「筛选文件夹」旁点击「新建」保存筛选条件。
 
-手动更新时，请保留插件目录里的 `data.json`。
+### Installation
+
+In Obsidian, go to **Settings → Community plugins → Browse** and search for **Mobile Home**. For manual installation, download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) into `.obsidian/plugins/navigator-cards/` in your vault. Restart Obsidian and enable the plugin. Keep `data.json` when updating manually.
+
+### Usage
+
+Open the command palette, search for **Mobile Home**, and run **Open Mobile Home**. Select **All files** to browse your vault, or select **New** beside **Filter folders** on the home screen to save a filter.
 
 ## 开发
 
