@@ -768,6 +768,14 @@ function enhance(BasePlugin, core) {
       };
       const version = group("home", "插件版本");
       new Setting(version).setName(`当前版本 ${this.plugin.manifest.version}`);
+      const fundingUrl = this.plugin.manifest.fundingUrl;
+      if (typeof fundingUrl === "string" && fundingUrl) {
+        const support = new Setting(version).setName("支持开发");
+        const link = element(support.controlEl, "a", "external-link", "Buy Me a Coffee");
+        link.href = fundingUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
       const home = group("home", "首页设置");
       const initialize = take("initialize", home);
       initialize.querySelector(".setting-item-name").textContent = "初始化当前库";

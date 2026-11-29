@@ -5,5 +5,6 @@
   "minAppVersion": "1.4.0",
   "description": "Browse folders, favorites, and filtered notes, and create notes quickly on phones, tablets, and desktops.",
   "author": "ZhaoFeng",
+  "fundingUrl": "https://buymeacoffee.com/zhaofeng",
   "isDesktopOnly": false
 }
