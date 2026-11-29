@@ -1,10 +1,9 @@
 {
   "id": "navigator-cards",
   "name": "Mobile Navigator",
-  "version": "1.2.5",
+  "version": "1.0.0",
   "minAppVersion": "1.4.0",
-  "description": "文件夹与筛选导航：电脑和平板使用桌面布局，手机使用移动布局，支持收藏、速记和 GitHub 更新。",
+  "description": "Browse folders, favorites, and filtered notes, and create notes quickly on phones, tablets, and desktops.",
   "author": "ZhaoFeng",
-  "isDesktopOnly": false,
-  "updatedAt": 1791642495046
+  "isDesktopOnly": false
 }

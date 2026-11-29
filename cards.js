@@ -4,7 +4,7 @@
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "navigator-cards-view";
-const DEFAULTS = { showEmptyFolders: false, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250, updateRepository: "ZhaoFeng521/mobile-navigator" };
+const DEFAULTS = { showEmptyFolders: false, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250 };
 const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
 const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["cabinet", "方格资料柜"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
 const COLOR_STYLES = [["theme", "跟随 Obsidian"], ["sage", "雾绿"], ["lavender", "柔紫"], ["sand", "暖纸"], ["blue", "雾蓝"]];
@@ -576,85 +576,6 @@ class DisplayOptionsModal extends Modal {
 }
 
 function enhance(BasePlugin, core) {
-  class UpdateAccessPanel {
-    constructor(plugin, container, statusSlot) { this.plugin = plugin; this.container = container; this.statusSlot = statusSlot; }
-    dispose() { this.disposed = true; }
-    async render() {
-      const plugin = this.plugin;
-      this.container.replaceChildren(); this.statusSlot.replaceChildren();
-      new Setting(this.container).setName(`当前版本 ${plugin.manifest.version}`).setDesc("私密自用版已内置指定仓库的只读更新密钥，无需填写。支持选择历史版本；安装失败会恢复原程序，保留笔记和设置。")
-        .addButton(b => b.setButtonText("检查更新").setCta().onClick(() => plugin.showPluginUpdate()));
-      const link=element(this.container,"a","nc-update-repository-link","打开 GitHub 更新仓库");link.href=`https://github.com/${core.repositoryName(plugin.settings.updateRepository)}`;link.target="_blank";link.rel="noopener noreferrer";
-      new Setting(this.container).setName("更新仓库").setDesc("填写 GitHub 用户名/仓库名。尚未发布正式 Release 时，会提示暂无可用版本。")
-        .addText(input => input.setValue(plugin.settings.updateRepository).onChange(async value => {
-          try { plugin.settings.updateRepository = core.repositoryName(value); plugin.updater.credentialPromise = null; await plugin.saveSettings(); }
-          catch { /* Keep the last valid repository while typing. */ }
-        }));
-    }
-  }
-  class PluginUpdateModal extends Modal {
-    constructor(plugin) { super(plugin.app); sheet(this); this.plugin = plugin; this.busy = false; this.closed = false; this.finished = false; this.candidate = null; }
-    onOpen() {
-      this.titleEl.textContent = "插件更新"; this.modalEl.addClass("nc-update-modal");
-      this.versions = element(this.contentEl, "p", "nc-update-versions", `当前版本 ${this.plugin.manifest.version}`);
-      const picker = element(this.contentEl, "label", "nc-update-version-picker");
-      element(picker, "span", "", "安装版本");
-      this.versionSelect = element(picker, "select", "nc-update-version-select");
-      this.versionSelect.setAttribute("aria-label", "选择安装版本");
-      element(this.versionSelect, "option", "", "最新正式版").value = "";
-      this.versionSelect.addEventListener("change", () => this.check());
-      this.versionHint = element(this.contentEl, "p", "setting-item-description", "选择历史版本可回退，选择当前版本可重新安装；安装前会备份现有程序，保留笔记和设置。");
-      this.status = element(this.contentEl, "p", "nc-update-status"); this.status.setAttribute("aria-live", "polite");
-      this.notes = element(this.contentEl, "div", "nc-update-notes"); this.notes.hidden = true;
-      const actions = element(this.contentEl, "div", "nc-modal-actions");
-      this.closeButton = button(actions, "关闭", null, () => this.close());
-      this.checkButton = button(actions, "重新检查", "refresh-cw", () => this.check());
-      this.installButton = button(actions, "安装更新", "download", () => this.install(), "mod-cta");
-      this.installButton.disabled = true; this.check(true);
-    }
-    async check(refreshVersions = false) {
-      if (this.busy || this.finished) return;
-      this.busy = true; this.candidate = null; this.status.textContent = "正在检查更新…";
-      this.checkButton.disabled = this.installButton.disabled = this.versionSelect.disabled = true; this.notes.hidden = true;
-      try {
-        const result = await this.plugin.updater.check(this.versionSelect.value || null);
-        if (this.closed) return;
-        this.candidate = result;
-        this.versions.textContent = `当前版本 ${result.current} → 在线版本 ${result.latest}`;
-        this.status.textContent = result.blocked ? `此版本暂时无法安装：${result.blocked}` : result.downgrade && result.selected ? "将回退到所选版本，安装前会备份当前程序。" : result.selected && !result.newer ? "已选择当前版本，可以重新安装。" : result.newer ? "发现新版本，可以安装更新。" : "当前版本无需更新。";
-        this.installButton.querySelector(".nc-button-label").textContent = result.selected ? result.downgrade ? "回退安装" : result.newer ? "安装所选版本" : "重新安装" : "安装更新";
-        this.installButton.setAttribute("aria-label", this.installButton.textContent);
-        this.notes.textContent = result.notes; this.notes.hidden = !result.notes;
-        if (refreshVersions || !this.versionListLoaded) {
-          try {
-            const versions = await this.plugin.updater.listVersions();
-            if (this.closed) return;
-            for (const { version, tag } of versions) {
-              const option = element(this.versionSelect, "option", "", version + (version === result.current ? "（当前）" : "")); option.value = tag;
-            }
-            this.versionListLoaded = true;
-          } catch (error) { this.versionHint.textContent = `版本列表加载失败：${error.message}。仍可检查和安装最新正式版。`; }
-        }
-      } catch (error) { if (!this.closed) this.status.textContent = `检查失败：${error.message}`; }
-      finally { this.busy = false; if (!this.closed) { this.checkButton.disabled = this.versionSelect.disabled = false; this.installButton.disabled = !(this.candidate?.newer || this.candidate?.selected) || !!this.candidate?.blocked; } }
-    }
-    async install() {
-      if (this.busy || this.finished || !(this.candidate?.newer || this.candidate?.selected) || this.candidate.blocked) return;
-      this.busy = true; this.closeButton.disabled = this.checkButton.disabled = this.installButton.disabled = this.versionSelect.disabled = true;
-      try {
-        const result = await this.plugin.updater.install(this.candidate, message => { this.status.textContent = message; });
-        this.finished = true;
-        if (result.restartRequired) this.status.textContent = `已安装 ${result.version}，请重新启动 Obsidian 后使用新版。`;
-        else { new Notice(`Mobile Navigator已更新至 ${result.version}`); this.close(); }
-      } catch (error) { if (!this.closed) this.status.textContent = error.message; }
-      finally {
-        this.busy = false;
-        if (!this.closed) { this.closeButton.disabled = false; this.checkButton.disabled = this.versionSelect.disabled = this.finished; this.installButton.disabled = this.finished; }
-      }
-    }
-    onClose() { this.closed = true; this.contentEl.empty(); }
-  }
-
   class RenameFolderModal extends Modal {
     constructor(plugin, folder) { super(plugin.app); sheet(this); this.plugin = plugin; this.folder = folder; this.renaming = false; }
     onOpen() {
@@ -845,13 +766,8 @@ function enhance(BasePlugin, core) {
         if (!item) throw new Error(`缺少设置项：${key}`);
         parent.appendChild(item); inherited.delete(key); return item;
       };
-      const updates = group("home", "插件更新");
-      const updateHeading = element(updates, "div", "nc-update-heading");
-      updateHeading.appendChild(updates.querySelector(".nc-settings-group-title"));
-      const updateStatus = element(updateHeading, "div", "nc-update-status-slot");
-      this.updateAccess?.dispose();
-      this.updateAccess = new UpdateAccessPanel(this.plugin, element(updates, "div", "nc-update-access-slot"), updateStatus);
-      this.updateAccess.render();
+      const version = group("home", "插件版本");
+      new Setting(version).setName(`当前版本 ${this.plugin.manifest.version}`);
       const home = group("home", "首页设置");
       const initialize = take("initialize", home);
       initialize.querySelector(".setting-item-name").textContent = "初始化当前库";
@@ -2037,7 +1953,6 @@ function enhance(BasePlugin, core) {
       this.folderCreatedTimes = new Map();
       this.notePreviews = new Map();
       this.settingsSaveQueue = Promise.resolve();
-      this.updater = new core.GithubUpdater(this);
       this.workbench = new core.WorkbenchService(this, core);
       this.savedFilters = new core.SavedFilters(this,core.FilterService);
       this.filePreviewService = new core.FilePreviewService(this);
@@ -2091,8 +2006,6 @@ function enhance(BasePlugin, core) {
       if (!validFolderColor(this.settings.folderIconColor)) this.settings.folderIconColor = DEFAULTS.folderIconColor;
       if (!MOBILE_CHROME_MODES.some(([mode]) => mode === this.settings.mobileChrome)) this.settings.mobileChrome = DEFAULTS.mobileChrome;
       if (typeof this.settings.showItemMenuButton !== "boolean") this.settings.showItemMenuButton = DEFAULTS.showItemMenuButton;
-      try { this.settings.updateRepository = core.repositoryName(this.settings.updateRepository || DEFAULTS.updateRepository); if(this.settings.updateRepository.toLowerCase() === "zhaofeng521/navigator-cards") this.settings.updateRepository=DEFAULTS.updateRepository; }
-      catch { this.settings.updateRepository = DEFAULTS.updateRepository; }
       if (!Number.isInteger(this.settings.textSize) || this.settings.textSize < 80 || this.settings.textSize > 150 || this.settings.textSize % 10) this.settings.textSize = DEFAULTS.textSize;
       this.settings.visibleExtensions = Array.isArray(this.settings.visibleExtensions)
         ? [...new Set(this.settings.visibleExtensions.filter(extension => typeof extension === "string").map(extension => extension.trim().replace(/^\./, "").toLowerCase()).filter(Boolean))]
@@ -2832,9 +2745,8 @@ function enhance(BasePlugin, core) {
     }
     async openPluginSettings() {
       const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent="Mobile Navigator 设置";modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label","Mobile Navigator 设置");
-      const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.onClose=()=>tab.updateAccess?.dispose();modal.open();
+      const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.open();
     }
-    showPluginUpdate() { new PluginUpdateModal(this).open(); }
     showDisplayMenu(anchor,sorting=false) { new DisplayOptionsModal(this,sorting).open(); }
     async setFolderLayout(layout) {
       if (!VIEW_LAYOUTS.some(([id]) => id === layout)) return;
@@ -3278,7 +3190,6 @@ function enhance(BasePlugin, core) {
       this.markdownRecoveryTimer = null;
       this.markdownRecoveryAgain = false;
       this.navigatorChecks.clear();
-      this.cardsSettings?.updateAccess?.dispose();
       if (this.homepageTimer !== null) window.clearTimeout(this.homepageTimer);
       this.homepageTimer = null;
       if (this.navigationSettingsTimer !== null) window.clearTimeout(this.navigationSettingsTimer);

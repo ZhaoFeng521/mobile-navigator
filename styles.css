@@ -90,8 +90,6 @@ body.is-mobile .nc-search { font-size: max(16px, calc(16px * var(--nc-text-scale
 .nc-onboarding { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; font-size: calc(12px * var(--nc-text-scale, 1)); line-height: 1.7; padding: 18px 20px; border-radius: 13px; background: var(--background-secondary); color: var(--text-muted); margin-top: 28px; }
 .nc-delete-preview { max-height: 200px; overflow: auto; font-size: calc(12px * var(--nc-text-scale, 1)); padding: 12px; border-radius: 8px; background: var(--background-secondary); overflow-wrap: anywhere; }
 .nc-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-.nc-update-version-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.nc-update-version-select { flex: 1; min-width: 0; max-width: 100%; }
 .nc-create-input { width: 100%; }
 .nc-create-error { color: var(--text-error); font-size: calc(13px * var(--nc-text-scale, 1)); min-height: 1.5em; overflow-wrap: anywhere; }
 .nc-file-action-modal p { overflow-wrap: anywhere; }
@@ -206,7 +204,6 @@ body.is-phone .nc-settings .setting-item-control {
   justify-content: flex-end;
 }
 body.is-phone .nc-settings .setting-item-control > :is(input:not([type]),input[type="text"],input[type="password"],select),
-body.is-phone .nc-settings .nc-update-token,
 body.is-phone .nc-settings textarea {
   width: 100% !important;
   min-width: 0;
@@ -240,10 +237,6 @@ body.is-phone .nc-settings .setting-item-control > input[type="checkbox"] { widt
 body.is-phone .nc-settings .nc-text-size-control { width: 100%; min-width: 0; }
 body.is-phone .nc-settings .nc-text-size-ticks button.nc-text-size-tick { width: 24px !important; min-height: 28px; padding: 0 0 5px !important; border-radius: 4px !important; white-space: nowrap; font-size: 10px; }
 body.is-phone .nc-settings .auto-navigator-pages-list-editor .setting-item { padding: 0 !important; margin: 0 !important; background: transparent !important; }
-body.is-phone .nc-settings .nc-update-heading { margin-bottom: 10px; }
-body.is-phone .nc-settings .nc-update-heading .nc-settings-group-title { margin-bottom: 0 !important; }
-body.is-phone .nc-settings .nc-update-access { padding: 0; }
-body.is-phone .nc-settings .nc-update-activation-form { padding: 14px; border-radius: 14px; background: var(--setting-items-background, var(--background-secondary)); }
 .nc-file-type-setting { display: block; }
 .nc-file-types { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .nc-file-type { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 11px; border: 1px solid var(--background-modifier-border); border-radius: 9px; background: var(--background-secondary); color: var(--text-muted); cursor: pointer; font-size: calc(12px * var(--nc-text-scale, 1)); }
@@ -542,41 +535,6 @@ body.is-phone.nc-mobile-chrome-visible .nc-mobile-navigation .view-header::after
 .nc-selected .nc-select-mark svg { visibility: visible; }
 .nc-selectable.nc-selected { outline: 2px solid var(--interactive-accent); outline-offset: -2px; border-radius: 10px; }
 .nc-layout-vertical .nc-selection-active .nc-folder-info, .nc-layout-vertical .nc-selection-active .nc-note-text { padding-right: 24px; }
-.nc-update-token { width: 200px; max-width: 100%; min-width: 0; }
-.nc-update-access { padding: 12px 0 8px; }
-.nc-update-activation-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
-.nc-update-key-label { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 200px; font-size: 13px; color: var(--text-muted); }
-.nc-update-key-label .nc-update-token { width: 100%; height: 40px; }
-.nc-update-activation-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.nc-update-activation-actions .nc-button { min-height: 40px; }
-.nc-update-activation-result { flex: 1 0 100%; margin: 0; color: var(--text-error); font-size: 12px; overflow-wrap: anywhere; }
-.nc-update-activation-result:empty { display: none; }
-.nc-update-heading { display: flex; align-items: center; gap: 12px; }
-.nc-settings .nc-update-heading .nc-settings-group-title { flex: 1; min-width: 0; margin: 0; }
-.nc-update-status-slot { flex: 0 0 auto; }
-.nc-update-access-status { display: flex; align-items: center; gap: 5px; color: var(--text-success); font-size: 12px; font-weight: 500; white-space: nowrap; }
-.nc-activation-badge { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; color: var(--text-success); }
-.nc-activation-badge svg { width: 16px; height: 16px; }
-.nc-update-activated > .setting-item { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; border-top: 0; }
-.nc-update-activated .setting-item-info { flex: 1 1 140px; }
-.nc-update-activated .setting-item-description { color: var(--text-muted); overflow-wrap: anywhere; }
-.nc-update-activated .nc-update-summary .setting-item-name { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 6px; }
-.nc-update-summary .setting-item-description { font-size: 11px; line-height: 1.7; }
-.nc-update-time { display: flex; flex-wrap: wrap; gap: 0 8px; }
-.nc-update-access .nc-update-change-key { height: auto; padding: 5px 0; color: var(--text-muted); background: transparent; box-shadow: none; font-size: 12px; }
-.nc-update-activation-form .nc-update-auth-status { flex: 1 0 100%; margin: 0; }
-.nc-activation-success .nc-activation-badge { animation: nc-activation-pop .45s ease-out both; }
-.nc-activation-success .nc-activation-badge svg { stroke-dasharray: 32; stroke-dashoffset: 0; animation: nc-activation-check .45s ease-out both; }
-@keyframes nc-activation-pop { from { opacity: 0; transform: scale(.65); } 70% { transform: scale(1.1); } to { opacity: 1; transform: scale(1); } }
-@keyframes nc-activation-check { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .nc-activation-success .nc-activation-badge, .nc-activation-success .nc-activation-badge svg { animation: none; } }
-body.is-mobile .nc-update-token { font-size: max(16px, var(--font-ui-small, 13px)); }
-.nc-update-auth-status { margin: 4px 0 12px; font-size: 12px; color: var(--text-muted); overflow-wrap: anywhere; }
-.nc-update-modal .nc-update-versions { font-weight: 600; overflow-wrap: anywhere; }
-.nc-update-status { overflow-wrap: anywhere; }
-.nc-update-notes { max-height: 35vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-radius: 8px; background: var(--background-secondary); color: var(--text-muted); font-size: 13px; }
-.nc-update-notes[hidden] { display: none !important; }
-.nc-update-modal .nc-modal-actions { flex-wrap: wrap; }
 
 /* Workbench: independent main/sidebar stacks match the desktop design. */
 .nc-quick-filters[hidden] { display: none !important; }
@@ -1523,8 +1481,7 @@ body:is([data-nc-form="desktop"],[data-nc-form="tablet"]) .nc-card-document > .m
 .nc-page { max-width: none; min-width: 0; box-sizing: border-box; }
 /* Override native/theme card spacing within this plugin only. */
 .nc-settings { container-type: inline-size; container-name: nc-settings-layout; }
-.nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-settings-group > .setting-item,
-.nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-update-activated > .setting-item {
+.nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-settings-group > .setting-item {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -1585,8 +1542,7 @@ body:is([data-nc-form="desktop"],[data-nc-form="tablet"]) .nc-card-document > .m
   line-height: 1.4;
 }
 @container nc-settings-layout (max-width: 620px) {
-  .nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-settings-group > .setting-item:not(.mod-toggle):not(.auto-navigator-pages-list-setting),
-  .nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-update-activated > .setting-item {
+  .nc-settings:is([data-nc-form="desktop"], [data-nc-form="tablet"]) .nc-settings-group > .setting-item:not(.mod-toggle):not(.auto-navigator-pages-list-setting) {
     flex-direction: column;
     align-items: stretch;
   }

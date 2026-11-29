@@ -1,26 +1,15 @@
 # Mobile Navigator
 
-首页统一为“所有文件”“收藏”两行入口，以及 MD／PDF／Canvas 一行三列分类，下方展示收藏目录和筛选目录。
+Mobile Navigator 为 Obsidian 提供文件夹卡片、收藏、筛选目录和快速新建笔记。首页可直接打开所有文件，以及 Markdown、PDF 和 Canvas 分类。电脑和平板使用桌面布局，手机使用移动布局。
 
-- 文件类型分类直接展示库内对应类型的全部可见文件。
-- 去掉顶部首页／笔记／收藏导航条；目录工具行保留左侧导航与搜索、排列、三个点。
-- Obsidian 原生固定／浮动行为由原生设置控制；插件工具行留在内容区，预留顶部操作栏间距。
-- 紫色添加按钮跟随原生底栏；打开弹出面板时隐藏。
-- 底部显示方式面板支持图标／列表／卡片、大小、排序及顺序，点击完成保存。
-- 修复筛选、收藏配置面板覆盖原生弹窗作用域导致关不掉的问题。
-- 修复旧仓库认证遮挡内置更新认证，并更新指定私密仓库的内置 Token。
+## 安装
 
-验证：手机与平板布局、深色模式、全库类型入口、弹窗关闭与取消、原生工具栏避让、浮动底栏跟随、筛选实时更新和更新器检查通过。新 Token 已验证可读取 Release 及三个更新文件。
+在 [GitHub Releases](https://github.com/ZhaoFeng521/mobile-navigator/releases/latest) 下载 `main.js`、`manifest.json` 和 `styles.css`，放入笔记库的 `.obsidian/plugins/navigator-cards/`。重启 Obsidian，在「设置 → 第三方插件」中启用 Mobile Navigator。
 
-手动安装：解压 mobile-navigator.zip，将 navigator-cards 中的 main.js、manifest.json、styles.css、.update-auth.json 覆盖到 .obsidian/plugins/navigator-cards/，保留 data.json，然后重启 Obsidian。.update-auth.json 为隐藏文件，覆盖它可替换旧更新密钥。
+如果此前安装了 `1.2.5` 等测试版，请手动覆盖上述三个文件并保留同目录的 `data.json`。已上架版本的后续更新通过 Obsidian 的第三方插件界面安装。
 
-更新仓库：https://github.com/ZhaoFeng521/mobile-navigator
+## 使用
 
-开发：`node build.cjs`；`npm test`；`npm run test:ui`。
+在左侧工具栏打开导航首页。通过首页进入收藏、文件类型分类和筛选目录。在目录中可以切换图标、列表或卡片布局，也可以通过新建按钮在当前目录创建笔记。
 
-
-## 1.2.5 设备布局
-
-电脑、iPad 和 Android 平板自动使用桌面布局；iPhone 和 Android 手机保留移动布局。设备判断不依赖窗口宽度，平板分屏不会切换为手机界面。桌面排列共用移动端的首页、收藏、筛选文件夹与创建流程，不额外重复 Obsidian 原生左侧导航。升级不会重置笔记、筛选或设置。
-
-私有仓库更新需要在设备上保存 GitHub 认证；发布包不包含令牌和个人配置。
+开发命令为 `npm run build`、`npm test` 和 `npm run test:ui`。

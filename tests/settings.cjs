@@ -16,7 +16,7 @@ exports.run = async page => {
   const row = name => root.locator(".setting-item").filter({ has: page.locator(".setting-item-name", { hasText: name }) });
   assert.deepEqual(await root.getByRole("tab").allTextContents(), ["主页", "显示", "筛选", "自动化"]);
   assert.equal(await root.getByRole("tabpanel", { name: "主页", exact: true }).isVisible(), true);
-  assert.deepEqual(await root.locator('[data-category="home"] .nc-settings-group-title').allTextContents(), ["插件更新", "首页设置", "工作台", "日记与速记", "导航页管理"]);
+  assert.deepEqual(await root.locator('[data-category="home"] .nc-settings-group-title').allTextContents(), ["插件版本", "首页设置", "工作台", "日记与速记", "导航页管理"]);
   const homeGroup = root.locator('.nc-settings-group').filter({ has: page.locator('.nc-settings-group-title', { hasText: /^首页设置$/ }) });
   assert.equal(await homeGroup.locator('.setting-item-name').first().textContent(), "初始化当前库");
   const pagesGroup = root.locator('.nc-settings-group').filter({ has: page.locator('.nc-settings-group-title', { hasText: /^导航页管理$/ }) });
