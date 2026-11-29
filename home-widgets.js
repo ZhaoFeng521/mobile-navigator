@@ -1,4 +1,5 @@
 "use strict";
+const { tr } = require("./localization.js");
 const { Modal, Notice, TFile, setIcon } = require("obsidian");
 const node = (parent, tag, className, value) => {
   const child = parent.ownerDocument.createElement(tag);
@@ -57,9 +58,9 @@ class HomeWidgetsService {
  start(){this.currentDay=dayKey();this.dayTimer=window.setInterval(()=>{const today=dayKey();if(today!==this.currentDay){this.currentDay=today;this.plugin.scheduleViewRefresh();}},60000);this.plugin.register?.(()=>window.clearInterval(this.dayTimer));this.app.workspace.getLeavesOfType('markdown').forEach(leaf=>this.watchReading(leaf));}
  watchReading(leaf){if(!leaf||this.readingLeaves.has(leaf))return;this.readingLeaves.add(leaf);const capture=()=>{if(!this.plugin.cardsUnloaded)this.captureReading(leaf);};this.plugin.registerEvent?.(leaf.on('history-change',()=>{this.watchReading(leaf);capture();}));const host=leaf.containerEl;host?.addEventListener('scroll',capture,true);this.plugin.register?.(()=>host?.removeEventListener('scroll',capture,true));}
  captureReading(leaf){const f=leaf?.view?.file;if(!(f instanceof TFile)||this.workbench.core.isManagedNavigatorFile(f,this.app.metadataCache,this.plugin.managedPaths)||!this.allowed.has(f.path))return;const source=leaf.getViewState?.()?.state||leaf.view.getState?.()||{},state={};for(const key of ['mode','scroll','line','page','subpath'])if(typeof source[key]==='number'||typeof source[key]==='string')state[key]=source[key];const host=leaf.view.containerEl?.querySelector('.cm-scroller')||leaf.view.previewMode?.containerEl;const record={path:f.path,state,scrollTop:Math.max(0,host?.scrollTop||0),updated:Date.now()};this.plugin.settings.homeReading=record;this.plugin.settings.homeReadingHistory=[record,...(this.plugin.settings.homeReadingHistory||[]).filter(x=>x.path!==f.path)].slice(0,20);this.persistSoon();}
- persistSoon(){if(this.persistTimer)window.clearTimeout(this.persistTimer);this.persistTimer=window.setTimeout(()=>{this.persistTimer=null;this.plugin.saveSettings().catch(e=>console.error('[navigator-cards] 保存阅读记录失败',e));},500);}
+ persistSoon(){if(this.persistTimer)window.clearTimeout(this.persistTimer);this.persistTimer=window.setTimeout(()=>{this.persistTimer=null;this.plugin.saveSettings().catch(e=>console.error(tr("[navigator-cards] 保存阅读记录失败"),e));},500);}
  async prepare(notes){this.allowed=new Set(notes.map(f=>f.path));const md=notes.filter(f=>f.extension==='md');const parsed=new Array(md.length);let cursor=0,skipped=0;await Promise.all(Array.from({length:Math.min(8,md.length)},async()=>{while(cursor<md.length){const index=cursor++,file=md[index],signature=`${file.stat?.mtime}:${file.stat?.size}`;if(file.stat?.size>2*1024*1024){skipped++;continue;}let cached=this.parsed.get(file.path);if(cached?.signature===signature){parsed[index]=cached.value;continue;}try{const content=await this.app.vault.cachedRead(file);const value=parse(file,content,this.app.metadataCache.getFileCache(file));this.parsed.set(file.path,{signature,value});parsed[index]=value;}catch{skipped++;}}}));for(const path of this.parsed.keys())if(!this.allowed.has(path))this.parsed.delete(path);const entries=parsed.filter(Boolean),byPath=new Map(entries.map(e=>[e.file.path,e])),tags=new Map();for(const e of entries)for(const tag of e.tags)tags.set(tag,(tags.get(tag)||0)+1);return {notes,entries,byPath,tags,skipped};}
- async toggleTask(task,done){return this.workbench.run(async()=>{const file=this.app.vault.getAbstractFileByPath(task.path);if(!(file instanceof TFile)||!this.allowed.has(file.path))throw new Error('任务来源已不存在或被隐藏。');const transform=content=>{const lines=content.split(/(\r?\n)/),position=task.line*2;if(lines[position]!==task.original)throw new Error('任务已在其他地方修改，请刷新后再试。');lines[position]=lines[position].replace(/^(\s*(?:[-*+]|\d+\.)\s+\[)[ xX](\])/,(_,a,b)=>a+(done?'x':' ')+b);return lines.join('');};if(typeof this.app.vault.process==='function')await this.app.vault.process(file,transform);else await this.app.vault.modify(file,transform(await this.app.vault.read(file)));this.parsed.delete(file.path);this.plugin.scheduleViewRefresh();});}
+ async toggleTask(task,done){return this.workbench.run(async()=>{const file=this.app.vault.getAbstractFileByPath(task.path);if(!(file instanceof TFile)||!this.allowed.has(file.path))throw new Error(tr("任务来源已不存在或被隐藏。"));const transform=content=>{const lines=content.split(/(\r?\n)/),position=task.line*2;if(lines[position]!==task.original)throw new Error(tr("任务已在其他地方修改，请刷新后再试。"));lines[position]=lines[position].replace(/^(\s*(?:[-*+]|\d+\.)\s+\[)[ xX](\])/,(_,a,b)=>a+(done?'x':' ')+b);return lines.join('');};if(typeof this.app.vault.process==='function')await this.app.vault.process(file,transform);else await this.app.vault.modify(file,transform(await this.app.vault.read(file)));this.parsed.delete(file.path);this.plugin.scheduleViewRefresh();});}
  async openReading(file,leaf,saved){await this.plugin.openOrdinaryFile(file,saved?.state?.mode||null,false,leaf,saved?.path===file.path?saved.state:null);if(saved?.path!==file.path||!saved.scrollTop)return;const win=leaf.view.containerEl?.ownerDocument.defaultView||window;win.requestAnimationFrame(()=>win.requestAnimationFrame(()=>{if(leaf.view.file?.path!==file.path)return;const host=leaf.view.containerEl?.querySelector('.cm-scroller')||leaf.view.previewMode?.containerEl;if(host)host.scrollTop=saved.scrollTop;}));}
   section(root, id, title, subtitle, count) {
     const section=node(root,"section","nc-fixed-section nc-fixed-"+id);
@@ -90,20 +91,20 @@ class HomeWidgetsService {
     return result.slice(0,limit);
   }
   renderStatistics(root, model) {
-    const {section}=this.section(root,"stats","笔记库统计","YOUR LIBRARY");
+    const {section}=this.section(root,"stats",tr("笔记库统计"),"YOUR LIBRARY");
     const monday=new Date();monday.setHours(0,0,0,0);monday.setDate(monday.getDate()-((monday.getDay()+6)%7));
     const weekly=model.notes.filter(f=>f.stat?.ctime>=monday.getTime()).length;
     const metrics=node(section,"div","nc-fixed-metrics");
-    for(const [value,label] of [[model.notes.length,"全部文件"],[weekly,"本周新增"],[model.tags.size,"标签"]]){const metric=node(metrics,"div","nc-fixed-metric");node(metric,"strong","",value.toLocaleString());node(metric,"span","",label);}
-    const caption=node(section,"p","nc-fixed-library-caption",["md","pdf","canvas"].map(type=>model.notes.filter(file=>file.extension===type).length+" "+({md:"篇笔记",pdf:"个 PDF",canvas:"个 Canvas"})[type]).join(" · "));
-    caption.title="按当前可浏览的笔记、PDF 和 Canvas 统计";
+    for(const [value,label] of [[model.notes.length,tr("全部文件")],[weekly,tr("本周新增")],[model.tags.size,tr("标签")]]){const metric=node(metrics,"div","nc-fixed-metric");node(metric,"strong","",value.toLocaleString());node(metric,"span","",label);}
+    const caption=node(section,"p","nc-fixed-library-caption",["md","pdf","canvas"].map(type=>model.notes.filter(file=>file.extension===type).length+" "+({md:tr("篇笔记"),pdf:tr("个 PDF"),canvas:tr("个 Canvas")})[type]).join(" · "));
+    caption.title=tr("按当前可浏览的笔记、PDF 和 Canvas 统计");
     return section;
   }
   renderReading(root, model, leaf, full=false) {
-    const candidates=this.readingCandidates(model,full?20:2), {section,head}=this.section(root,"reading","继续阅读","",undefined);
-    if(!full)button(head,"查看全部","arrow-up-right",()=>this.workbench.openView("reading",leaf),"nc-fixed-text-action");
+    const candidates=this.readingCandidates(model,full?20:2), {section,head}=this.section(root,"reading",tr("继续阅读"),"",undefined);
+    if(!full)button(head,tr("查看全部"),"arrow-up-right",()=>this.workbench.openView("reading",leaf),"nc-fixed-text-action");
     const list=node(section,"div","nc-fixed-reading-list");
-    if(!candidates.length){this.empty(list,"打开笔记或资料后，从这里接着读。","book-open");return;}
+    if(!candidates.length){this.empty(list,tr("打开笔记或资料后，从这里接着读。"),"book-open");return;}
     for(const {file,saved} of candidates){
       const row=node(list,"article","nc-fixed-reading-row");row.dataset.path=file.path;
       const mark=node(row,"div","nc-fixed-file-mark");setIcon(node(mark,"span","nc-fixed-icon"),file.extension==='pdf'?'file-text':file.extension==='canvas'?'layout-dashboard':'book-open');node(mark,"small","",file.extension.toUpperCase());
@@ -113,43 +114,43 @@ class HomeWidgetsService {
       if(excerpt?.startsWith(file.basename))excerpt=excerpt.slice(file.basename.length).trim();
       if(full&&excerpt)node(copy,"p","nc-fixed-reading-excerpt",excerpt.slice(0,180));
       const path=node(copy,"p","nc-fixed-path",file.path);path.title=file.path;
-      const position=Number(saved?.state?.page)>0?"第 "+saved.state.page+" 页":saved?.scrollTop>0?"上次位置":"继续阅读";
-      const open=button(row,position,"arrow-up-right",()=>saved?this.openReading(file,leaf,saved):this.plugin.openOrdinaryFile(file,null,false,leaf),"nc-fixed-reading-open");open.setAttribute("aria-label","继续阅读："+file.basename);
+      const position=Number(saved?.state?.page)>0?tr("第 {0} 页", [saved.state.page]):saved?.scrollTop>0?tr("上次位置"):tr("继续阅读");
+      const open=button(row,position,"arrow-up-right",()=>saved?this.openReading(file,leaf,saved):this.plugin.openOrdinaryFile(file,null,false,leaf),"nc-fixed-reading-open");open.setAttribute("aria-label",tr("继续阅读：{0}", [file.basename]));
     }
   }
   renderTasks(root, model, leaf, full=false) {
     const tasks=model.entries.flatMap(entry=>entry.tasks).filter(task=>!task.done);
-    const {section,head}=this.section(root,"tasks","待办清单","ONE THING AT A TIME",tasks.length);
+    const {section,head}=this.section(root,"tasks",tr("待办清单"),"ONE THING AT A TIME",tasks.length);
     const list=node(section,"div","nc-fixed-task-list");
-    if(!tasks.length)this.empty(list,"暂时没有未完成的待办，留点时间给自己。","check-check");
+    if(!tasks.length)this.empty(list,tr("暂时没有未完成的待办，留点时间给自己。"),"check-check");
     for(const task of (full?tasks:tasks.slice(0,3))){
-      const row=node(list,"div","nc-fixed-task-row"), checkLabel=node(row,"label","nc-fixed-task-check"),check=node(checkLabel,"input");check.type="checkbox";check.setAttribute("aria-label","完成"+task.label);
+      const row=node(list,"div","nc-fixed-task-row"), checkLabel=node(row,"label","nc-fixed-task-check"),check=node(checkLabel,"input");check.type="checkbox";check.setAttribute("aria-label",tr("完成：{0}", [task.label]));
       const copy=node(row,"div","nc-fixed-task-copy");
       const link=node(copy,"p","nc-fixed-task-link",task.label);link.title=task.label;
       const path=node(copy,"small","nc-fixed-path",task.path);path.title=task.path;
-      if(full)button(row,"打开来源","arrow-up-right",()=>{const file=this.app.vault.getAbstractFileByPath(task.path);if(file instanceof TFile)return this.plugin.openOrdinaryFile(file,null,false,leaf);throw new Error("任务来源已不存在。");},"nc-fixed-task-source");
+      if(full)button(row,tr("打开来源"),"arrow-up-right",()=>{const file=this.app.vault.getAbstractFileByPath(task.path);if(file instanceof TFile)return this.plugin.openOrdinaryFile(file,null,false,leaf);throw new Error(tr("任务来源已不存在。"));},"nc-fixed-task-source");
       check.addEventListener("change",async()=>{check.disabled=true;try{await this.toggleTask(task,check.checked);}catch(error){check.checked=false;new Notice(error.message);}finally{check.disabled=false;}});
     }
-    if(full)node(section,"p","nc-fixed-footnote",new Set(tasks.map(task=>task.path)).size+" 篇笔记中的待办"+(model.skipped?" · "+model.skipped+" 个较大或不可读取文件未计入":""));
-    else button(section,"查看全部","arrow-up-right",()=>this.workbench.openView("tasks",leaf),"nc-fixed-section-more");
+    if(full)node(section,"p","nc-fixed-footnote",tr("{0} 篇笔记中的待办", [new Set(tasks.map(task=>task.path)).size])+(model.skipped?" · "+tr("{0} 个较大或不可读取文件未计入", [model.skipped]):""));
+    else button(section,tr("查看全部"),"arrow-up-right",()=>this.workbench.openView("tasks",leaf),"nc-fixed-section-more");
   }
   renderTags(root, model, leaf, full=false) {
-    const {section}=this.section(root,"tags","标签漫游","FOLLOW YOUR CURIOSITY",model.tags.size);
+    const {section}=this.section(root,"tags",tr("标签漫游"),"FOLLOW YOUR CURIOSITY",model.tags.size);
     const list=node(section,"div","nc-fixed-tags-list");
     const tags=[...model.tags].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-    if(!tags.length)this.empty(list,"在笔记中添加 #标签，让想法有迹可循。","hash");
+    if(!tags.length)this.empty(list,tr("在笔记中添加 #标签，让想法有迹可循。"),"hash");
     for(const [tag,count] of (full?tags:tags.slice(0,5))){
       const files=model.entries.filter(entry=>entry.tags.includes(tag)).map(entry=>entry.file);
-      const link=button(list,"#"+tag,null,()=>this.showFiles("标签：#"+tag,files,leaf),"nc-fixed-tag");
-      link.setAttribute("aria-label","#"+tag+" · "+count);link.title=tag+" · "+count+" 篇笔记";
+      const link=button(list,"#"+tag,null,()=>this.showFiles(tr("标签：#{0}", [tag]),files,leaf),"nc-fixed-tag");
+      link.setAttribute("aria-label","#"+tag+" · "+count);link.title=tag+" · "+tr("{0} 篇笔记", [count]);
       node(link,"small","",count);
     }
-    if(!full)button(section,"查看全部","arrow-up-right",()=>this.workbench.openView("tags",leaf),"nc-fixed-section-more");
+    if(!full)button(section,tr("查看全部"),"arrow-up-right",()=>this.workbench.openView("tags",leaf),"nc-fixed-section-more");
   }
   async render(block, parent, model) {
     block.homeWidgetsCleanup?.();
     if(this.plugin.cardsUnloaded||block.cardLifecycleActive===false||!parent.isConnected)return;
-    const root=node(parent,"div","nc-fixed-workbench");root.setAttribute("aria-label","固定工作台");this.roots.add(root);
+    const root=node(parent,"div","nc-fixed-workbench");root.setAttribute("aria-label",tr("固定工作台"));this.roots.add(root);
     const leaf=this.plugin.leafForElement(block.contentEl);this.watchReading(leaf);
     const layout=node(root,"div","nc-fixed-layout");
     const stats=this.renderStatistics(layout,model), page=parent.closest('.nc-page');
@@ -175,18 +176,18 @@ class HomeWidgetsService {
     const modal=new Modal(this.app);modal.titleEl.textContent=title;modal.modalEl.classList.add("nc-workbench-modal","nc-fixed-tags-modal","nc-sheet");this.plugin.applyAppearance(modal.modalEl);modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",title);
     const tools=node(modal.contentEl,"div","nc-fixed-tag-tools");
     const searchRow=node(modal.contentEl,"div","nc-fixed-tag-search-row");searchRow.hidden=true;
-    const input=node(searchRow,"input","nc-create-input");input.type="search";input.placeholder="搜索笔记名称或路径";input.setAttribute("aria-label","搜索标签笔记");
-    const list=this.scroll(modal.contentEl,"标签笔记列表","nc-fixed-tag-files");
+    const input=node(searchRow,"input","nc-create-input");input.type="search";input.placeholder=tr("搜索笔记名称或路径");input.setAttribute("aria-label",tr("搜索标签笔记"));
+    const list=this.scroll(modal.contentEl,tr("标签笔记列表"),"nc-fixed-tag-files");
     const draw=()=>{list.replaceChildren();const query=input.value.trim().toLocaleLowerCase(),matches=files.filter(file=>file.path.toLocaleLowerCase().includes(query));
       for(const file of matches){const row=button(list,file.basename,"file-text",()=>{modal.close();return this.plugin.openOrdinaryFile(file,null,false,leaf);},"nc-fixed-tag-file");node(row,"small","nc-fixed-path",file.path);}
-      if(!matches.length)this.empty(list,"没有匹配的笔记。");
+      if(!matches.length)this.empty(list,tr("没有匹配的笔记。"));
     };
-    const toggle=button(tools,"搜索","search",()=>{searchRow.hidden=false;toggle.setAttribute('aria-expanded','true');input.focus({preventScroll:true});},"nc-fixed-tag-search-toggle");
+    const toggle=button(tools,tr("搜索"),"search",()=>{searchRow.hidden=false;toggle.setAttribute('aria-expanded','true');input.focus({preventScroll:true});},"nc-fixed-tag-search-toggle");
     toggle.setAttribute('aria-expanded','false');
     const closeSearch=()=>{input.blur();input.value='';searchRow.hidden=true;toggle.setAttribute('aria-expanded','false');draw();toggle.focus({preventScroll:true});};
-    button(searchRow,"关闭搜索","x",closeSearch,"nc-fixed-tag-search-close");
+    button(searchRow,tr("关闭搜索"),"x",closeSearch,"nc-fixed-tag-search-close");
     input.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeSearch();}});
-    input.addEventListener("input",draw);draw();button(modal.contentEl,"关闭",null,()=>modal.close(),"nc-fixed-modal-close");
+    input.addEventListener("input",draw);draw();button(modal.contentEl,tr("关闭"),null,()=>modal.close(),"nc-fixed-modal-close");
     modal.onOpen=()=>{modal.modalEl.tabIndex=-1;modal.modalEl.focus({preventScroll:true});};modal.onClose=()=>modal.contentEl.replaceChildren();modal.open();
   }
   migrate(oldPath,newPath) {

@@ -1,19 +1,51 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const core = fs.readFileSync(path.join(__dirname, "core.js"), "utf8");
-const cards = fs.readFileSync(path.join(__dirname, "cards.js"), "utf8");
-const filePreviews = fs.readFileSync(path.join(__dirname, "file-previews.js"), "utf8");
-const homeWidgets = fs.readFileSync(path.join(__dirname, "home-widgets.js"), "utf8");
-const workbench = fs.readFileSync(path.join(__dirname, "workbench.js"), "utf8");
-const calendar = fs.readFileSync(path.join(__dirname, "activity-calendar.js"), "utf8");
-// Obsidian plugins are loaded from a single bundle. Keep the readable extension
-// separately for maintenance, but do not require relative modules at runtime.
-const output = core + '\nconst navigatorCardsExtension = (() => {\nconst module = { exports: {} };\nconst exports = module.exports;\n' + cards + '\nreturn module.exports;\n})();\nAutoMocNavigatorPlugin = navigatorCardsExtension.enhance(AutoMocNavigatorPlugin, { MOCNavigatorSettingTab, collectManagedNavigatorPathSet, isManagedNavigatorPageContent, isManagedNavigatorFile, findFolderByPath, isFolderExcluded, computeHomePath, mocPathForNode, scanVault, WorkbenchService: navigatorWorkbench.WorkbenchService });\n';
-const bundled = output.replace("const navigatorCardsExtension =", 'const navigatorWorkbench = (() => {\nconst module = { exports: {} };\n' + workbench + '\nreturn module.exports;\n})();\nconst navigatorCardsExtension =');
-const complete = bundled.replace("const navigatorCardsExtension =", "const navigatorFilePreviews = (() => {\nconst module = { exports: {} };\n" + filePreviews + "\nreturn module.exports;\n})();\nconst navigatorCardsExtension =").replace("WorkbenchService: navigatorWorkbench.WorkbenchService", "WorkbenchService: navigatorWorkbench.WorkbenchService, FilePreviewService: navigatorFilePreviews.FilePreviewService");
-const final = complete.replace("const navigatorWorkbench =", "const navigatorHomeWidgets = (() => {\nconst module = { exports: {} };\n" + homeWidgets + "\nreturn module.exports;\n})();\nconst navigatorWorkbench =").replace("FilePreviewService: navigatorFilePreviews.FilePreviewService", "FilePreviewService: navigatorFilePreviews.FilePreviewService, HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService");
-const withCalendar = final.replace("const navigatorWorkbench =", "const navigatorActivityCalendar = (() => {\nconst module = { exports: {} };\n" + calendar + "\nreturn module.exports;\n})();\nconst navigatorWorkbench =").replace("HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService", "HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService, ActivityCalendarService: navigatorActivityCalendar.ActivityCalendarService");
-const filterSource=fs.readFileSync(path.join(__dirname,"filter-service.js"),"utf8"), savedSource=fs.readFileSync(path.join(__dirname,"saved-filters.js"),"utf8");
-const withFilters=withCalendar.replace("const navigatorCardsExtension =", "const navigatorFilterService = (() => {\nconst module={exports:{}};\n"+filterSource+"\nreturn module.exports;\n})();\nconst navigatorSavedFilters = (() => {\nconst module={exports:{}};\n"+savedSource+"\nreturn module.exports;\n})();\nconst navigatorCardsExtension =").replace("ActivityCalendarService: navigatorActivityCalendar.ActivityCalendarService","ActivityCalendarService: navigatorActivityCalendar.ActivityCalendarService, SavedFilters: navigatorSavedFilters.SavedFilters, FilterService: navigatorFilterService");
-fs.writeFileSync(path.join(__dirname, "main.js"), withFilters);
+const catalogs = require("./locales/index.js");
+
+function read(name) {
+  return fs.readFileSync(path.join(__dirname, name), "utf8")
+    .replace('require("./localization.js")', "navigatorLocalization");
+}
+
+function bundleModule(name, source) {
+  return `const ${name} = (() => {
+const module = { exports: {} };
+const exports = module.exports;
+${source}
+return module.exports;
+})();`;
+}
+
+const localization = read("localization.js")
+  .replace('require("./locales/index.js")', JSON.stringify(catalogs));
+const modules = [
+  ["navigatorHomeWidgets", "home-widgets.js"],
+  ["navigatorActivityCalendar", "activity-calendar.js"],
+  ["navigatorWorkbench", "workbench.js"],
+  ["navigatorFilePreviews", "file-previews.js"],
+  ["navigatorFilterService", "filter-service.js"],
+  ["navigatorSavedFilters", "saved-filters.js"],
+  ["navigatorCardsExtension", "cards.js"]
+];
+
+const sections = [
+  '"use strict";',
+  bundleModule("navigatorLocalization", localization),
+  'navigatorLocalization.initializeLanguage(require("obsidian"));',
+  read("core.js"),
+  ...modules.map(([name, file]) => bundleModule(name, read(file))),
+  `AutoMocNavigatorPlugin = navigatorCardsExtension.enhance(AutoMocNavigatorPlugin, {
+  MOCNavigatorSettingTab, collectManagedNavigatorPathSet, isManagedNavigatorPageContent,
+  isManagedNavigatorFile, findFolderByPath, isFolderExcluded, computeHomePath, mocPathForNode, scanVault,
+  defaultNavigatorIntros: DEFAULT_NAVIGATOR_INTROS,
+  WorkbenchService: navigatorWorkbench.WorkbenchService,
+  FilePreviewService: navigatorFilePreviews.FilePreviewService,
+  HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService,
+  ActivityCalendarService: navigatorActivityCalendar.ActivityCalendarService,
+  SavedFilters: navigatorSavedFilters.SavedFilters,
+  FilterService: navigatorFilterService
+});`
+];
+
+fs.writeFileSync(path.join(__dirname, "main.js"), sections.join("\n\n") + "\n");
 console.log("Built navigator-cards/main.js");

@@ -1,4 +1,5 @@
 "use strict";
+const { tr } = require("./localization.js");
 const OPS = ["equals", "contains", "not-equals", "set", "unset"];
 const tagName = value => String(value).trim().replace(/^#+/, "").toLocaleLowerCase();
 const inFolder = (path, folder, recursive = true) => !folder || (recursive ? path.startsWith(folder + "/") : path.slice(0, path.lastIndexOf("/")) === folder);
@@ -72,11 +73,11 @@ function typedValue(text, values = []) {
 }
 function summary(input) {
   const f = normalizeFilter(input), labels = f.tags.map(tag => "#" + tag);
-  if (f.tags.length > 1) labels.push(f.match === "any" ? "任一标签" : "全部标签");
-  if (f.statuses.length) labels.push("status: " + f.statuses.join("、") + (f.statuses.length>1 ? (f.statusMatch === "all" ? "（全部符合）" : "（任一符合）") : ""));
-  const ops = {equals: "=", contains: "包含", "not-equals": "≠", set: "已设置", unset: "未设置"};
+  if (f.tags.length > 1) labels.push(f.match === "any" ? tr("任一标签") : tr("全部标签"));
+  if (f.statuses.length) labels.push("status: " + f.statuses.join("、") + (f.statuses.length>1 ? (f.statusMatch === "all" ? tr("（全部符合）") : tr("（任一符合）")) : ""));
+  const ops = {equals: "=", contains: tr("包含"), "not-equals": "≠", set: tr("已设置"), unset: tr("未设置")};
   f.properties.forEach(row => labels.push(`${row.key} ${ops[row.op]}${["set", "unset"].includes(row.op) ? "" : " " + row.value}`));
-  if (f.folder) labels.push(f.folder + (f.includeSubfolders ? "（含子目录）" : "（本层）"));
-  return labels.join(" · ") || "全部可见文件";
+  if (f.folder) labels.push(f.folder + (f.includeSubfolders ? tr("（含子目录）") : tr("（本层）")));
+  return labels.join(" · ") || tr("全部可见文件");
 }
 module.exports = {OPS, normalizeFilter, matches, candidates, typedValue, summary, tagsFor, propertyMatches, inFolder, validFolder};

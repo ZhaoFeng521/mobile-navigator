@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 exports.run=async page=>{
- const module={exports:{}};new Function('require','module','exports',fs.readFileSync(path.join(__dirname,'../cards.js'),'utf8'))(()=>({Modal:class{}}),module,module.exports);
+ const module={exports:{}};new Function('require','module','exports',fs.readFileSync(path.join(__dirname,'../cards.js'),'utf8'))(name=>name==="obsidian"?{Modal:class{}}:require("." + name),module,module.exports);
  const detect=(flags,ua,platform,touch,classes=[])=>module.exports.deviceProfile({isMobile:!flags.isDesktopApp},{body:{classList:{contains:x=>classes.includes(x)}}},flags,{userAgent:ua,platform,maxTouchPoints:touch});
  assert.equal(detect({isDesktopApp:true},'Macintosh','MacIntel',0).device,'desktop');
  assert.equal(detect({isMobileApp:true,isIosApp:true},'Macintosh','MacIntel',5,['is-phone']).device,'ipad');

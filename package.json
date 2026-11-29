@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/saved-filter-matching.cjs",
+    "test": "node tests/localization.cjs && node tests/saved-filter-matching.cjs",
     "test:ui": "NAVIGATOR_FOLDER_HOME=1 node tests/runtime.cjs"
   },
   "devDependencies": {

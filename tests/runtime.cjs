@@ -312,13 +312,18 @@ async function main() {
     }
     if (process.env.NAVIGATOR_HOME_WIDGETS === "1" || (process.env.NAVIGATOR_LANDSCAPE === "1" || process.env.NAVIGATOR_WIDGET_REMOVAL === "1" || process.env.NAVIGATOR_TOUCH_EDITOR === "1" || process.env.NAVIGATOR_CREATION === "1")) await require("./home-widgets.cjs").install(page);
     if (process.env.NAVIGATOR_FILE_PREVIEWS === "1") await require("./file-previews.cjs").install(page);
-    await page.evaluate(({ mainSource, cardsSource }) => {
-      const cardModule = { exports: {} };
-      new Function("require", "module", "exports", cardsSource)(() => obsidian, cardModule, cardModule.exports);
+    await page.evaluate(({ mainSource, appLanguage }) => {
+      obsidian.getLanguage = () => appLanguage;
       const mainModule = { exports: {} };
-      new Function("require", "module", "exports", mainSource)(name => name === "obsidian" ? obsidian : cardModule.exports, mainModule, mainModule.exports);
+      new Function("require", "module", "exports", mainSource)(name => {
+        if (name === "obsidian") return obsidian;
+        throw new Error("Unexpected dependency: " + name);
+      }, mainModule, mainModule.exports);
       window.PluginClass = mainModule.exports.default;
-    }, { mainSource: fs.readFileSync(path.join(pluginDir, "main.js"), "utf8"), cardsSource: fs.readFileSync(path.join(pluginDir, "cards.js"), "utf8") });
+    }, {
+      mainSource: fs.readFileSync(path.join(pluginDir, "main.js"), "utf8"),
+      appLanguage: process.env.NAVIGATOR_TEST_APP_LANGUAGE ?? "zh"
+    });
 
     await page.evaluate(async workbench => {
       for (const folder of ["科研", "生活", "生活/旅行", "项目", "阅读", "随手记", "灵感", "templates"]) await app.vault.createFolder(folder);
@@ -338,6 +343,12 @@ async function main() {
       await app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath("欢迎.md"));
       await plugin.onload(); await plugin.openCards();
     }, (process.env.NAVIGATOR_LANDSCAPE === "1" || process.env.NAVIGATOR_WIDGET_REMOVAL === "1" || process.env.NAVIGATOR_TOUCH_EDITOR === "1" || process.env.NAVIGATOR_CREATION === "1") || process.env.NAVIGATOR_HOME_WIDGETS === "1" || process.env.NAVIGATOR_WORKBENCH === "1" || process.env.NAVIGATOR_WORKBENCH_LAYOUT === "1" || process.env.NAVIGATOR_WORKBENCH_CONFIG === "1" || process.env.NAVIGATOR_FIXED_HOME === "1" || process.env.NAVIGATOR_APPEARANCE === "1" || process.env.NAVIGATOR_FLOATING_HEADER === "1");
+    if (process.env.NAVIGATOR_LOCALIZATION === "1") {
+      const result = await require("./localization-ui.cjs").run(page);
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify(result));
+      return;
+    }
     if(process.env.NAVIGATOR_DEVICE_LAYOUT==='1'){const result=await require('./device-layout.cjs').run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result));return;}
     if(process.env.NAVIGATOR_DESKTOP_PREVIEW==='1'){const result=await require('./desktop-preview.cjs').run(page,outDir);assert.deepEqual(errors,[]);console.log(JSON.stringify(result));return;}
     if(process.env.NAVIGATOR_SIDEBAR_FAB==='1'){const result=await require('./sidebar-fab.cjs').run(page);assert.deepEqual(errors,[]);console.log(JSON.stringify(result,null,2));return;}

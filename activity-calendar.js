@@ -1,8 +1,13 @@
 "use strict";
+const { tr, language, dateLabel: formatDate } = require("./localization.js");
 const { TFile, Notice, setIcon } = require("obsidian");
 const dayKey = date => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
 const validDay = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayKey(new Date(value+"T12:00:00")) === value;
 const levelFor = count => count === 0 ? 0 : count === 1 ? 1 : count < 4 ? 2 : count < 8 ? 3 : 4;
+// January 1, 2024 was a Monday, matching the first column of the grid.
+const weekdays = Array.from({length:7}, (_, index) =>
+  formatDate(new Date(2024,0,index+1), {weekday:language().startsWith("zh")?"narrow":"short"})
+);
 const create = (parent, tag, cls, value) => {
   const el = parent.ownerDocument.createElement(tag);
   if (cls) el.className = cls;
@@ -67,7 +72,7 @@ class ActivityCalendarService {
     if(this.saveTimer)window.clearTimeout(this.saveTimer);
     this.saveTimer=window.setTimeout(()=>{
       this.saveTimer=null;
-      this.plugin.saveSettings().catch(error=>console.error("[navigator-cards] 保存日历活动失败",error));
+      this.plugin.saveSettings().catch(error=>console.error(tr("[navigator-cards] 保存日历活动失败"),error));
     },500);
   }
   migrate(oldPath,newPath) {
@@ -96,37 +101,37 @@ class ActivityCalendarService {
     const days=this.entries(files),today=dayKey(new Date()),leaf=this.plugin.leafForElement(block.contentEl);
     let state=this.states.get(leaf);
     if(!state){const date=new Date(today+"T12:00:00");state={day:today,year:date.getFullYear(),month:date.getMonth()};this.states.set(leaf,state);}
-    const root=create(parent,"section","nc-activity-calendar");root.setAttribute("aria-label","文件修改日历");
+    const root=create(parent,"section","nc-activity-calendar");root.setAttribute("aria-label",tr("文件修改日历"));
     const month=create(root,"div","nc-calendar-month"),head=create(month,"div","nc-calendar-head");
-    action(head,"上个月","chevron-left",()=>changeMonth(-1),"nc-calendar-arrow");
+    action(head,tr("上个月"),"chevron-left",()=>changeMonth(-1),"nc-calendar-arrow");
     const title=create(head,"h2","nc-calendar-title");
-    action(head,"下个月","chevron-right",()=>changeMonth(1),"nc-calendar-arrow");
-    action(head,"今天",null,()=>{const now=new Date();state.year=now.getFullYear();state.month=now.getMonth();state.day=dayKey(now);draw();},"nc-calendar-today");
-    const grid=create(month,"div","nc-calendar-grid");grid.setAttribute("role","group");grid.setAttribute("aria-label","选择日期");
-    const legend=create(month,"div","nc-calendar-legend");create(legend,"span","","修改文件数");
+    action(head,tr("下个月"),"chevron-right",()=>changeMonth(1),"nc-calendar-arrow");
+    action(head,tr("今天"),null,()=>{const now=new Date();state.year=now.getFullYear();state.month=now.getMonth();state.day=dayKey(now);draw();},"nc-calendar-today");
+    const grid=create(month,"div","nc-calendar-grid");grid.setAttribute("role","group");grid.setAttribute("aria-label",tr("选择日期"));
+    const legend=create(month,"div","nc-calendar-legend");create(legend,"span","",tr("修改文件数"));
     for(const [level,label] of [[0,"0"],[1,"1"],[2,"2–3"],[3,"4–7"],[4,"8+"]]){
       const item=create(legend,"span","nc-calendar-legend-item");item.dataset.level=level;
       create(item,"span","nc-calendar-swatch");create(item,"span","",label);
     }
-    const details=create(root,"section","nc-calendar-details");details.setAttribute("aria-label","所选日期修改的文件");
+    const details=create(root,"section","nc-calendar-details");details.setAttribute("aria-label",tr("所选日期修改的文件"));
     const heading=create(details,"div","nc-calendar-details-head"),dateLabel=create(heading,"h2","nc-calendar-selected-date"),countLabel=create(heading,"span","nc-calendar-selected-count");
     countLabel.setAttribute("aria-live","polite");
     const list=create(details,"div","nc-calendar-files");
-    list.tabIndex=0;list.setAttribute("role","region");list.setAttribute("aria-label","所选日期的文件列表");
-    create(root,"p","nc-calendar-history-note","历史记录来自已有编辑记录及文件最后修改日期；此后每天的修改会持续记录。同一天同一文件只计一次。");
+    list.tabIndex=0;list.setAttribute("role","region");list.setAttribute("aria-label",tr("所选日期的文件列表"));
+    create(root,"p","nc-calendar-history-note",tr("历史记录来自已有编辑记录及文件最后修改日期；此后每天的修改会持续记录。同一天同一文件只计一次。"));
     const drawFiles=()=>{
       const entries=days.get(state.day)||[],date=new Date(state.day+"T12:00:00");
-      dateLabel.textContent=`${date.getMonth()+1}月${date.getDate()}日 · ${["星期日","星期一","星期二","星期三","星期四","星期五","星期六"][date.getDay()]}`;
-      countLabel.textContent=`${entries.length} 个文件`;list.replaceChildren();
-      if(!entries.length){create(list,"p","nc-calendar-empty","这一天没有记录到文件修改。");return;}
+      dateLabel.textContent=formatDate(date,{month:"long",day:"numeric",weekday:"long"});
+      countLabel.textContent=tr("{0} 个文件", [entries.length]);list.replaceChildren();
+      if(!entries.length){create(list,"p","nc-calendar-empty",tr("这一天没有记录到文件修改。"));return;}
       for(const {file,time} of entries){
         const row=action(list,file.basename,file.extension==='canvas'?'layout-dashboard':'file-text',()=>{
           const current=this.app.vault.getAbstractFileByPath(file.path);
-          if(!(current instanceof TFile))throw new Error("文件已不存在，请刷新日历。");
+          if(!(current instanceof TFile))throw new Error(tr("文件已不存在，请刷新日历。"));
           return this.plugin.openOrdinaryFile(current,null,false,leaf);
         },"nc-calendar-file");row.dataset.path=file.path;
         create(row,"small","nc-calendar-file-path",file.path);
-        create(row,"small","nc-calendar-file-time",file.extension.toUpperCase()+(time?" · "+new Date(time).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}):""));
+        create(row,"small","nc-calendar-file-time",file.extension.toUpperCase()+(time?" · "+formatDate(new Date(time), {hour:"2-digit",minute:"2-digit",hour12:false}):""));
       }
     };
     const select=day=>{
@@ -135,15 +140,16 @@ class ActivityCalendarService {
       drawFiles();block.notifySizeChange();
     };
     const draw=()=>{
-      title.textContent=`${state.year} 年 ${state.month+1} 月`;grid.replaceChildren();
-      for(const label of ["一","二","三","四","五","六","日"])create(grid,"span","nc-calendar-weekday",label);
+      title.textContent=formatDate(new Date(state.year,state.month,1),{year:"numeric",month:"long"});
+      grid.replaceChildren();
+      for(const label of weekdays)create(grid,"span","nc-calendar-weekday",label);
       const offset=(new Date(state.year,state.month,1).getDay()+6)%7;
       for(let i=0;i<offset;i++){const spacer=create(grid,"span","nc-calendar-spacer");spacer.setAttribute("aria-hidden","true");}
       for(let day=1;day<=new Date(state.year,state.month+1,0).getDate();day++){
         const key=dayKey(new Date(state.year,state.month,day,12)),count=(days.get(key)||[]).length;
         const cell=action(grid,String(day),null,()=>select(key),"nc-calendar-day");
         cell.dataset.day=key;cell.dataset.level=levelFor(count);cell.dataset.count=count;
-        cell.setAttribute("aria-label",`${key}，修改 ${count} 个文件`);cell.setAttribute("aria-pressed",String(key===state.day));
+        cell.setAttribute("aria-label",tr("{0}，修改 {1} 个文件", [key, count]));cell.setAttribute("aria-pressed",String(key===state.day));
         if(key===today){cell.classList.add("is-today");cell.setAttribute("aria-current","date");}
         create(cell,"small","nc-calendar-day-count",count||"\u00a0");
         cell.addEventListener("keydown",event=>{

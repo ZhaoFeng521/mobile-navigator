@@ -1,5 +1,7 @@
 # Mobile Navigator
 
+**简体中文** | [繁體中文](./docs/readme/README.zh-TW.md) | [English](./docs/readme/README.en.md) | [日本語](./docs/readme/README.ja.md) | [한국어](./docs/readme/README.ko.md) | [Deutsch](./docs/readme/README.de.md) | [Français](./docs/readme/README.fr.md) | [Español](./docs/readme/README.es.md) | [Português](./docs/readme/README.pt.md)
+
 Mobile Navigator 为 Obsidian 提供一个跨设备的文件导航首页。你可以从首页打开所有文件、收藏和 Markdown、PDF、Canvas 分类，把常用文件夹放到首页，或把标签和状态等条件保存为筛选文件夹。浏览文件时可以切换图标、列表和卡片三种视图，也可以直接在当前目录新建笔记。手机使用移动布局，电脑和平板使用桌面布局。
 
 ## 功能
@@ -8,6 +10,7 @@ Mobile Navigator 为 Obsidian 提供一个跨设备的文件导航首页。你�
 - **筛选文件夹。** 在首页点击「筛选文件夹」旁的「新建」，选择标签或笔记状态。可用「更多条件」按文件夹范围、属性和链接缩小结果。为筛选命名后点击「保存并查看」，下次可以从首页直接打开匹配的笔记。
 - **三种浏览视图。** 在目录工具栏打开「显示方式」，选择图标、列表或卡片视图，并调整项目大小。列表和卡片可显示笔记摘要和图片预览，排序可按名称、创建时间或修改时间。
 - **快速记录。** 在首页点击新建按钮可以开始速记或写日记，在文件夹中可以直接为该目录创建笔记。
+- **界面语言。** 开发版会自动跟随 Obsidian 的语言设置。遇到不支持的语言或没有语言设置时，默认显示英文。
 
 ## 手机界面
 

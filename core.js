@@ -1,4 +1,5 @@
 "use strict";
+const { tr, languages, language, resolveLanguage, formatText, navigatorHeadings } = require("./localization.js");
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -303,41 +304,14 @@ var NAVIGATOR_TEXT = {
   }
 };
 function normalizeNavigatorLanguage(language) {
-  return language === "zh" ? "zh" : "en";
-}
-function formatNavigatorText(value, vars = {}) {
-  return value.replace(/\{(\w+)\}/g, (_, key) => String(vars[key] ?? ""));
+  return resolveLanguage(language);
 }
 function navigatorText(language, key, vars = {}) {
   const lang = normalizeNavigatorLanguage(language);
-  return formatNavigatorText(NAVIGATOR_TEXT[lang]?.[key] ?? NAVIGATOR_TEXT.en[key] ?? key, vars);
-}
-function languageFromLocale(locale) {
-  const normalized = String(locale || "").trim().toLowerCase();
-  return normalized.startsWith("zh") ? "zh" : "en";
-}
-function detectNavigatorLanguage(app) {
-  const candidates = [];
-  try {
-    const getConfig = app?.vault?.getConfig;
-    if (typeof getConfig === "function") {
-      candidates.push(getConfig.call(app.vault, "locale"));
-      candidates.push(getConfig.call(app.vault, "language"));
-    }
-  } catch {
-  }
-  try {
-    const momentLocale = globalThis?.moment?.locale?.() ?? (typeof window !== "undefined" ? window?.moment?.locale?.() : void 0);
-    candidates.push(momentLocale);
-  } catch {
-  }
-  try {
-    candidates.push(globalThis?.navigator?.language);
-    candidates.push(typeof window !== "undefined" ? window?.navigator?.language : void 0);
-  } catch {
-  }
-  const hit = candidates.find((locale) => String(locale || "").trim());
-  return languageFromLocale(hit);
+  const fallback = NAVIGATOR_TEXT.en[key] ?? key;
+  const source = NAVIGATOR_TEXT.zh[key];
+  if (!source || lang === "en") return formatText(fallback, vars);
+  return tr(source, vars, lang);
 }
 function getDefaultNavigatorPageTemplate(language) {
   return [
@@ -348,9 +322,12 @@ function getDefaultNavigatorPageTemplate(language) {
     "{{navigator}}"
   ].join("\n");
 }
-var NAVIGATOR_HEADING = navigatorText("zh", "navigatorHeading");
-var NAVIGATOR_HEADINGS = [navigatorText("zh", "navigatorHeading"), navigatorText("en", "navigatorHeading")];
-var DEFAULT_NAVIGATOR_PAGE_TEMPLATE = getDefaultNavigatorPageTemplate("zh");
+var DEFAULT_NAVIGATOR_TEMPLATES = new Set(languages.map(getDefaultNavigatorPageTemplate));
+var DEFAULT_NAVIGATOR_INTROS = languages.map(lang => ({
+  heading: navigatorText(lang, "templateHeading"),
+  description: navigatorText(lang, "templateDescription")
+}));
+var DEFAULT_NAVIGATOR_PAGE_TEMPLATE = getDefaultNavigatorPageTemplate(language());
 var DEFAULT_SETTINGS = {
   homePath: "",
   homeFileName: "Home",
@@ -819,14 +796,11 @@ function buildNavigatorSection(node, parentMocName, language = "zh") {
   return out.join("\n");
 }
 function findManagedNavigatorHeading(source) {
-  let best = null;
-  for (const heading of NAVIGATOR_HEADINGS) {
-    const index = source.indexOf(heading);
-    if (index >= 0 && (!best || index < best.index)) {
-      best = { index, heading };
-    }
+  for (const match of source.matchAll(/^## [^\r\n]+/gm)) {
+    const heading = match[0].trimEnd();
+    if (navigatorHeadings.has(heading)) return { index: match.index, heading };
   }
-  return best;
+  return null;
 }
 function replaceManagedNavigatorSection(content, navigatorSection) {
   const source = ensureManagedFrontmatter(content ?? "");
@@ -856,7 +830,7 @@ function generateMocContent(node, parentMocName, options) {
   if (options.settings)
     return renderNavigatorPageContent(node, parentNavigatorForNode(node, options.settings) ?? parentMocName, options.settings, options.existingContent, options);
   const warning = options.warningText?.trim() ?? "";
-  const section1 = parentMocName ? [`\u8FD4\u56DE\u4E0A\u7EA7\uFF1A[[${parentMocName}]]`] : [""];
+  const section1 = parentMocName ? [tr("返回上级：[[{0}]]", [parentMocName])] : [""];
   const section2 = node.childFolders.map((c) => bulletLink(c.name));
   const section3 = node.directNotes.map((f) => bulletLink(f.basename));
   const sections = [section1, section2, section3];
@@ -987,7 +961,7 @@ var MOCWriter = class {
             await this.app.vault.create(absPath, content);
             this.debug(`[moc-nav] backup+create: ${existing.path} \u2192 ${backupPath}; new ${absPath}`);
           } else {
-            throw new Error(`无法备份同名笔记，已保留原文件：${absPath}`);
+            throw new Error(tr("无法备份同名笔记，已保留原文件：{0}", [absPath]));
           }
         } else {
           await this.app.vault.modify(existing, content);
@@ -1685,9 +1659,8 @@ var AutoMocNavigatorPlugin = class extends import_obsidian5.Plugin {
       nodeFolder: Object.assign({}, DEFAULT_SETTINGS.nodeFolder, loadedSettings.nodeFolder ?? {})
     });
     this.settings.language = this.getLanguage();
-    if (!this.settings.navigatorPageTemplate || !this.settings.navigatorPageTemplate.includes("{{navigator}}")) {
-      this.settings.navigatorPageTemplate = getDefaultNavigatorPageTemplate(this.settings.language);
-    } else if (!hasSavedTemplate) {
+    if (!hasSavedTemplate || !this.settings.navigatorPageTemplate.includes("{{navigator}}")
+        || DEFAULT_NAVIGATOR_TEMPLATES.has(this.settings.navigatorPageTemplate)) {
       this.settings.navigatorPageTemplate = getDefaultNavigatorPageTemplate(this.settings.language);
     }
   }
@@ -1695,7 +1668,7 @@ var AutoMocNavigatorPlugin = class extends import_obsidian5.Plugin {
     await this.saveData({ settings: this.settings });
   }
   getLanguage() {
-    return detectNavigatorLanguage(this.app);
+    return language();
   }
   refreshLanguage() {
     this.settings.language = this.getLanguage();

@@ -1,13 +1,14 @@
 "use strict";
+const { tr, language, dateLabel, navigatorHeadings } = require("./localization.js");
 
 // Local extension of Auto Navigator Pages 0.1.3. The managed-page marker stays
 // compatible so existing navigator pages can be displayed, updated and removed.
 const { ItemView, MarkdownRenderChild, Modal, Notice, Setting, TFile, TFolder, setIcon, Platform, parseYaml, stringifyYaml } = require("obsidian");
 const VIEW_TYPE = "navigator-cards-view";
 const DEFAULTS = { showEmptyFolders: false, hideNavigatorFiles: true, hideAttachmentFolders: true, hideWebviewsFolders: true, visibleExtensions: ["md", "canvas", "pdf"], cardNavigation: true, navigatorAsHomepage: true, openFilesInBackground: false, folderLayout: "horizontal", iconSize: "medium", cardSize: "medium", skin: "soft", navigationWidth: 100, folderIconStyle: "flat", folderIconColorMode: "theme", folderIconColor: "#7e9caf", textSize: 100, mobileChrome: "floating", showItemMenuButton: true, itemColors: {}, colorFilter: "", sortBy: "name", sortDirection: "asc", updateDelay: 250 };
-const MOBILE_CHROME_MODES = [["hidden", "始终隐藏"], ["visible", "始终显示"], ["floating", "浮动（跟随 Obsidian）"]];
-const SKINS = [["paper", "纸页书架"], ["round", "轻盈圆角"], ["gallery", "无框画廊"], ["cabinet", "方格资料柜"], ["soft", "柔和圆润"], ["theme", "经典布局"]];
-const COLOR_STYLES = [["theme", "跟随 Obsidian"], ["sage", "雾绿"], ["lavender", "柔紫"], ["sand", "暖纸"], ["blue", "雾蓝"]];
+const MOBILE_CHROME_MODES = [["hidden", tr("始终隐藏")], ["visible", tr("始终显示")], ["floating", tr("浮动（跟随 Obsidian）")]];
+const SKINS = [["paper", tr("纸页书架")], ["round", tr("轻盈圆角")], ["gallery", tr("无框画廊")], ["cabinet", tr("方格资料柜")], ["soft", tr("柔和圆润")], ["theme", tr("经典布局")]];
+const COLOR_STYLES = [["theme", tr("跟随 Obsidian")], ["sage", tr("雾绿")], ["lavender", tr("柔紫")], ["sand", tr("暖纸")], ["blue", tr("雾蓝")]];
 function normalizeAppearance(settings) {
   if (!SKINS.some(([value]) => value === settings.skin)) settings.skin = DEFAULTS.skin;
   // Legacy skins carried both shape and palette. Migrate only when no separate
@@ -46,9 +47,9 @@ const FILE_TYPES = [
   ["md", "Markdown · MD"], ["canvas", "Canvas"], ["pdf", "PDF"], ["base", "Bases · BASE"], ["excalidraw", "Excalidraw"],
   ...["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif", "mp3", "wav", "m4a", "ogg", "flac", "webm", "3gp", "mp4", "mkv", "mov", "ogv", "txt"].map(extension => [extension, extension.toUpperCase()])
 ];
-const ICON_SIZES = [["large", "大"], ["medium", "中"], ["small", "小"]];
-const VIEW_LAYOUTS = [["horizontal", "图标视图", "layout-grid"], ["vertical", "列表视图", "list"], ["cards", "卡片视图", "panels-top-left"]];
-const FOLDER_ICON_STYLES = [["flat", "平面"], ["outline", "线框"], ["rounded", "圆润"], ["duotone", "双色"], ["layered", "叠层"], ["soft", "柔光"], ["3d", "立体"], ["glass", "玻璃"]];
+const ICON_SIZES = [["large", tr("大")], ["medium", tr("中")], ["small", tr("小")]];
+const VIEW_LAYOUTS = [["horizontal", tr("图标视图"), "layout-grid"], ["vertical", tr("列表视图"), "list"], ["cards", tr("卡片视图"), "panels-top-left"]];
+const FOLDER_ICON_STYLES = [["flat", tr("平面")], ["outline", tr("线框")], ["rounded", tr("圆润")], ["duotone", tr("双色")], ["layered", tr("叠层")], ["soft", tr("柔光")], ["3d", tr("立体")], ["glass", tr("玻璃")]];
 const validFolderColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 function applyFolderColor(container, settings) {
   container.style.setProperty("--nc-folder-color", settings.folderIconColorMode === "custom" ? settings.folderIconColor : "var(--interactive-accent)");
@@ -124,10 +125,10 @@ function folderGlyph(parent, style) {
   }
   return svg;
 }
-const SORT_LABELS = { name: "首字母", created: "创建时间", modified: "修改时间" };
-const COLORS = { red: { label: "红色", value: "#b98683" }, yellow: { label: "黄色", value: "#baa36b" }, blue: { label: "蓝色", value: "#7e9caf" } };
-const QUICK_FILTERS = [["all", "所有"], ["recent", "最近"], ["md", "MD 文件"], ["pdf", "PDF 文件"], ["canvas", "Canvas 文件"], ...Object.entries(COLORS).map(([color, info]) => [color, info.label + "标记"])];
-const RECENT_GROUPS = ["最近三天", "最近一周", "最近一个月"];
+const SORT_LABELS = { name: tr("首字母"), created: tr("创建时间"), modified: tr("修改时间") };
+const COLORS = { red: { label: tr("红色"), value: "#b98683" }, yellow: { label: tr("黄色"), value: "#baa36b" }, blue: { label: tr("蓝色"), value: "#7e9caf" } };
+const QUICK_FILTERS = [["all", tr("所有")], ["recent", tr("最近")], ["md", tr("MD 文件")], ["pdf", tr("PDF 文件")], ["canvas", tr("Canvas 文件")], ...Object.entries(COLORS).map(([color, info]) => [color, tr("{0}标记", [info.label])])];
+const RECENT_GROUPS = [tr("最近三天"), tr("最近一周"), tr("最近一个月")];
 
 function recentBucket(timestamp, now) {
   const age = now - timestamp;
@@ -139,9 +140,11 @@ function cssString(value) {
   return '"' + value.replace(/["\\\n\r\f]/g, char => "\\" + char.codePointAt(0).toString(16) + " ") + '"';
 }
 function plainPreview(markdown, limit = 180, multiline = false) {
-  const text = markdown.slice(0, 12000).replace(/^\uFEFF/, "")
+  const lines = markdown.slice(0, 12000).replace(/^\uFEFF/, "")
     .replace(/^---\s*\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "")
-    .split(/^## (?:自动导航|Auto Navigator)\s*$/m)[0]
+    .split(/\r?\n/);
+  const start = lines.findIndex(line => navigatorHeadings.has(line.trimEnd()));
+  const text = (start < 0 ? lines : lines.slice(0, start)).join("\n")
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1[^\n]*$/gm, "")
     .replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, "")
@@ -212,7 +215,7 @@ function colorDot(parent, color) {
   if (!COLORS[color]) return;
   const dot = element(parent, "span", `nc-tag-dot nc-tag-${color}`);
   dot.style.backgroundColor = COLORS[color].value;
-  dot.setAttribute("aria-label", `${COLORS[color].label}标记`);
+  dot.setAttribute("aria-label", tr("{0}标记", [COLORS[color].label]));
 }
 function cardColor(card, color) {
   if (!COLORS[color]) return;
@@ -236,8 +239,7 @@ function updateFolderStats(node) {
 }
 
 function monthDay(timestamp) {
-  const date = new Date(timestamp);
-  return `${date.getMonth() + 1}月${date.getDate()}日`;
+  return dateLabel(new Date(timestamp), { month: "short", day: "numeric" });
 }
 
 function element(parent, tag, className, text) {
@@ -258,8 +260,8 @@ function button(parent, label, icon, callback, className = "") {
   if (icon) setIcon(element(el, "span", "nc-button-icon"), icon);
   element(el, "span", "nc-button-label", label);
   el.addEventListener("click", event => {
-    try { Promise.resolve(callback(event)).catch(error => new Notice(`操作失败：${error.message}`)); }
-    catch (error) { new Notice(`操作失败：${error.message}`); }
+    try { Promise.resolve(callback(event)).catch(error => new Notice(tr("操作失败：{0}", [error.message]))); }
+    catch (error) { new Notice(tr("操作失败：{0}", [error.message])); }
   });
   return el;
 }
@@ -268,7 +270,7 @@ function button(parent, label, icon, callback, className = "") {
 function sheet(modal) {
   modal.modalEl.classList.add("nc-sheet");
   element(modal.modalEl,"div","nc-sheet-handle");
-  const close=modal.modalEl.querySelector(".modal-close-button")||button(modal.modalEl,"关闭","x",()=>modal.close(),"nc-sheet-close");close.setAttribute("aria-label","关闭");
+  const close=modal.modalEl.querySelector(".modal-close-button")||button(modal.modalEl,tr("关闭"),"x",()=>modal.close(),"nc-sheet-close");close.setAttribute("aria-label",tr("关闭"));
   close.querySelector(".nc-button-label")?.remove();
 }
 class CardsPopover {
@@ -278,7 +280,7 @@ class CardsPopover {
     this.doc = anchor?.ownerDocument || event?.target?.ownerDocument || document;
     this.backdrop=element(this.doc.body,"div","nc-sheet-backdrop");
     this.el = element(this.doc.body, "div", "nc-popover nc-sheet-popover");
-    element(this.el,"div","nc-sheet-handle");const heading=element(this.el,"div","nc-sheet-heading");element(heading,"strong","",label);button(heading,"关闭","x",()=>this.close(true),"nc-sheet-close").querySelector(".nc-button-label")?.remove();
+    element(this.el,"div","nc-sheet-handle");const heading=element(this.el,"div","nc-sheet-heading");element(heading,"strong","",label);button(heading,tr("关闭"),"x",()=>this.close(true),"nc-sheet-close").querySelector(".nc-button-label")?.remove();
     applyAppearance(this.el, plugin.settings);
     applyDeviceProfile(this.el, plugin.app);
     this.el.setAttribute("role", "dialog"); this.el.setAttribute("aria-label", label);
@@ -295,9 +297,10 @@ class CardsPopover {
   separator() { element(this.el, "div", "nc-popover-separator"); }
   colors(selected, filter, callback) {
     const row = element(this.el, "div", "nc-swatch-row");
-    row.setAttribute("role", "group"); row.setAttribute("aria-label", filter ? "颜色筛选" : "颜色标记");
+    row.setAttribute("role", "group"); row.setAttribute("aria-label", filter ? tr("颜色筛选") : tr("颜色标记"));
     for (const [color, info] of Object.entries(COLORS)) {
-      const swatch = button(row, `${info.label}${filter ? "筛选" : "标记"}`, null, () => this.pick(() => callback(selected === color ? "" : color)), "nc-swatch-button");
+      const label = filter ? tr("{0}筛选", [info.label]) : tr("{0}标记", [info.label]);
+      const swatch = button(row, label, null, () => this.pick(() => callback(selected === color ? "" : color)), "nc-swatch-button");
       swatch.removeAttribute("title"); swatch.querySelector(".nc-button-label").remove();
       swatch.setAttribute("aria-pressed", String(selected === color));
       const dot = element(swatch, "span", "nc-swatch");
@@ -305,13 +308,13 @@ class CardsPopover {
       dot.setAttribute("aria-hidden", "true");
     }
     if (filter) {
-      const all = button(row, "所有颜色标记", null, () => this.pick(() => callback(selected === "all" ? "" : "all")), "nc-swatch-button");
+      const all = button(row, tr("所有颜色标记"), null, () => this.pick(() => callback(selected === "all" ? "" : "all")), "nc-swatch-button");
       all.removeAttribute("title"); all.querySelector(".nc-button-label").remove();
       all.setAttribute("aria-pressed", String(selected === "all"));
       const dots = element(all, "span", "nc-swatch-all");
       for (const color of Object.keys(COLORS)) colorDot(dots, color);
     }
-    const clear = button(row, filter ? "取消颜色筛选" : "清除颜色标记", "x", () => this.pick(() => callback("")), "nc-swatch-button nc-swatch-clear");
+    const clear = button(row, filter ? tr("取消颜色筛选") : tr("清除颜色标记"), "x", () => this.pick(() => callback("")), "nc-swatch-button nc-swatch-clear");
     clear.removeAttribute("title"); clear.querySelector(".nc-button-label").remove();
   }
   show() {
@@ -375,14 +378,14 @@ class DeletePagesModal extends Modal {
     this.confirmed = false;
   }
   onOpen() {
-    this.titleEl.textContent = "删除全部导航页";
-    element(this.contentEl, "p", "", `将 ${this.files.length} 篇由插件生成的导航页（含 Home）移到 Obsidian 的 .trash 回收站。`);
-    element(this.contentEl, "p", "", "导航页中的自写说明也会一并移入回收站。普通笔记和备份文件不会删除，自动生成会暂停。再次点击“生成导航页”可以重新建立导航。");
+    this.titleEl.textContent = tr("删除全部导航页");
+    element(this.contentEl, "p", "", tr("将 {0} 篇由插件生成的导航页（含 Home）移到 Obsidian 的 .trash 回收站。", [this.files.length]));
+    element(this.contentEl, "p", "", tr("导航页中的自写说明也会一并移入回收站。普通笔记和备份文件不会删除，自动生成会暂停。再次点击“生成导航页”可以重新建立导航。"));
     const list = element(this.contentEl, "div", "nc-delete-preview");
     for (const file of this.files) element(list, "div", "", file.path);
     const actions = element(this.contentEl, "div", "nc-modal-actions");
-    button(actions, "取消", null, () => this.close());
-    button(actions, "移至回收站", "trash-2", () => {
+    button(actions, tr("取消"), null, () => this.close());
+    button(actions, tr("移至回收站"), "trash-2", () => {
       this.confirmed = true;
       this.close();
     }, "mod-warning");
@@ -396,11 +399,11 @@ class DeletePagesModal extends Modal {
 class ReinitializeModal extends Modal {
   constructor(app, resolve) { super(app); sheet(this); this.resolve = resolve; this.confirmed = false; }
   onOpen() {
-    this.titleEl.textContent = "重新生成全部导航页";
-    element(this.contentEl, "p", "", "重新生成会用当前模板替换所有托管导航页，包括你在目录说明中写的内容。仅更新目录链接时，请使用“更新导航页”。");
+    this.titleEl.textContent = tr("重新生成全部导航页");
+    element(this.contentEl, "p", "", tr("重新生成会用当前模板替换所有托管导航页，包括你在目录说明中写的内容。仅更新目录链接时，请使用“更新导航页”。"));
     const actions = element(this.contentEl, "div", "nc-modal-actions");
-    button(actions, "取消", null, () => this.close());
-    button(actions, "用模板重新生成", "refresh-cw", () => { this.confirmed = true; this.close(); }, "mod-warning");
+    button(actions, tr("取消"), null, () => this.close());
+    button(actions, tr("用模板重新生成"), "refresh-cw", () => { this.confirmed = true; this.close(); }, "mod-warning");
   }
   onClose() { this.contentEl.empty(); this.resolve(this.confirmed); }
 }
@@ -410,25 +413,25 @@ class CreationProperties {
     this.plugin = plugin;
     this.container = element(container, "div", "nc-creation-properties");
     this.compact=compact;
-    if(!compact)element(this.container, "h3", "", "笔记属性");
+    if(!compact)element(this.container, "h3", "", tr("笔记属性"));
     this.fields = {};
     this.suggestions = {};
     this.rows = [];
-    for (const [key, label] of [["tags", "标签"], ["status", "状态"]]) {
+    for (const [key, label] of [["tags", tr("标签")], ["status", tr("状态")]]) {
       const group=compact?element(this.container,"section","nc-creation-choice-group"):this.container;
       const field = element(group, "label", "nc-creation-field", label);
       const input = this.fields[key] = element(field, "input", "nc-create-input");
-      input.placeholder = key === "tags" ? "输入标签，空格或逗号分隔" : "输入或选择状态";
+      input.placeholder = key === "tags" ? tr("输入标签，空格或逗号分隔") : tr("输入或选择状态");
       input.setAttribute("aria-label", label);
       this.suggestions[key] = element(group, "div", "nc-creation-suggestions");
       input.addEventListener("input", () => { this.suggest(key); this.preview(); });
     }
     let extraParent=this.container;
-    if(compact){this.advanced=element(this.container,"details","nc-creation-advanced");const summary=element(this.advanced,"summary", "", "更多选项");element(summary,"span","nc-creation-advanced-hint","位置 · 属性");extraParent=element(this.advanced,"div","nc-creation-advanced-body");this.extraParent=extraParent;}
+    if(compact){this.advanced=element(this.container,"details","nc-creation-advanced");const summary=element(this.advanced,"summary", "", tr("更多选项"));element(summary,"span","nc-creation-advanced-hint",tr("位置 · 属性"));extraParent=element(this.advanced,"div","nc-creation-advanced-body");this.extraParent=extraParent;}
     this.custom = element(extraParent, "div", "nc-creation-custom");
-    button(extraParent, "添加属性", "plus", () => this.addRow());
+    button(extraParent, tr("添加属性"), "plus", () => this.addRow());
     let previewParent=this.container;
-    if(compact){const preview=element(extraParent,"details","nc-creation-preview-details");element(preview,"summary","","查看属性预览");previewParent=preview;}
+    if(compact){const preview=element(extraParent,"details","nc-creation-preview-details");element(preview,"summary","",tr("查看属性预览"));previewParent=preview;}
     this.previewEl = element(previewParent, "pre", "nc-creation-preview");
     this.preview();
     this.load().catch(() => {});
@@ -436,30 +439,30 @@ class CreationProperties {
   addRow() {
     const row = element(this.custom, "div", "nc-creation-property-row");
     const key = element(row, "input", "nc-create-input"), value = element(row, "input", "nc-create-input");
-    key.placeholder = "属性名"; key.setAttribute("aria-label", "属性名");
-    value.placeholder = "属性值"; value.setAttribute("aria-label", "属性值");
+    key.placeholder = tr("属性名"); key.setAttribute("aria-label", tr("属性名"));
+    value.placeholder = tr("属性值"); value.setAttribute("aria-label", tr("属性值"));
     const entry = { row, key, value }; this.rows.push(entry);
     for (const input of [key, value]) input.addEventListener("input", () => this.preview());
-    button(row, "删除属性", "x", () => { this.rows = this.rows.filter(x => x !== entry); row.remove(); this.preview(); });
+    button(row, tr("删除属性"), "x", () => { this.rows = this.rows.filter(x => x !== entry); row.remove(); this.preview(); });
     key.focus();
   }
   get() {
     const properties = Object.create(null);
     const tags = [...new Set(this.fields.tags.value.split(/[\s,，]+/).map(x => x.replace(/^#+/, "")).filter(Boolean))];
-    if (tags.some(tag => !/^[\p{L}\p{N}_/-]+$/u.test(tag) || /^\d+$/.test(tag))) throw new Error("标签请使用文字、数字、下划线、短横线或 /，不能只有数字。");
+    if (tags.some(tag => !/^[\p{L}\p{N}_/-]+$/u.test(tag) || /^\d+$/.test(tag))) throw new Error(tr("标签请使用文字、数字、下划线、短横线或 /，不能只有数字。"));
     if (tags.length) properties.tags = tags;
     if (this.fields.status.value.trim()) properties.status = this.fields.status.value.trim();
     for (const { key, value } of this.rows) {
       const name = key.value.trim();
       if (!name && !value.value.trim()) continue;
-      if (!name || /[\r\n]/.test(name) || ["__proto__", "constructor", "prototype"].includes(name)) throw new Error("请输入有效的属性名。");
-      if (name in properties || ["tags", "status"].includes(name)) throw new Error("属性名重复，请合并后再创建。");
+      if (!name || /[\r\n]/.test(name) || ["__proto__", "constructor", "prototype"].includes(name)) throw new Error(tr("请输入有效的属性名。"));
+      if (name in properties || ["tags", "status"].includes(name)) throw new Error(tr("属性名重复，请合并后再创建。"));
       properties[name] = value.value.trim();
     }
     return properties;
   }
   preview() {
-    try { const values = this.get(); this.previewEl.textContent = Object.keys(values).length ? `---\n${stringifyYaml(values).trimEnd()}\n---` : "未填写属性，直接创建笔记。"; }
+    try { const values = this.get(); this.previewEl.textContent = Object.keys(values).length ? `---\n${stringifyYaml(values).trimEnd()}\n---` : tr("未填写属性，直接创建笔记。"); }
     catch (error) { this.previewEl.textContent = error.message; }
   }
   async load() {
@@ -497,35 +500,35 @@ class CreateItemModal extends Modal {
     this.creating = false;
   }
   onOpen() {
-    const label = this.kind === "folder" ? "文件夹" : this.kind === "diary" ? "日记" : this.kind === "quick" ? "速记" : "笔记";
-    this.titleEl.textContent = `新建${label}`;
+    const label = this.kind === "folder" ? tr("文件夹") : this.kind === "diary" ? tr("日记") : this.kind === "quick" ? tr("速记") : tr("笔记");
+    this.titleEl.textContent = tr("新建{0}", [label]);
     this.modalEl.classList.add("nc-creation-modal");
     const compact=["diary","quick","folder-note"].includes(this.kind);if(compact)this.modalEl.classList.add("nc-creation-light");
     applyAppearance(this.modalEl, this.plugin.settings);
     const location = element(this.contentEl, "div", "nc-creation-location");
-    this.location = element(location, "span", "setting-item-description", `位置：${this.folderPath || "根目录"}`);
-    button(location, "选择文件夹", "folder-open", () => this.plugin.chooseCreationFolder(this.folderPath, path => { this.folderPath = path; this.location.textContent = `位置：${path || "根目录"}`; }));
+    this.location = element(location, "span", "setting-item-description", tr("位置：{0}", [this.folderPath || tr("根目录")]));
+    button(location, tr("选择文件夹"), "folder-open", () => this.plugin.chooseCreationFolder(this.folderPath, path => { this.folderPath = path; this.location.textContent = tr("位置：{0}", [path || tr("根目录")]); }));
     if (this.kind === "note" || this.kind === "folder") {
       this.input = element(this.contentEl, "input", "nc-create-input");
       this.input.type = "text";
-      this.input.placeholder = `输入${label}名称`;
-      this.input.setAttribute("aria-label", `${label}名称`);
+      this.input.placeholder = tr("输入{0}名称", [label]);
+      this.input.setAttribute("aria-label", tr("{0}名称", [label]));
       this.input.addEventListener("keydown", event => {
         if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); this.submit(); }
       });
     } else {
       this.filenameHint=element(this.contentEl, "p", "setting-item-description nc-creation-filename", this.kind === "diary"
-        ? `文件名：${this.plugin.creationDate(this.now)}.md`
-        : "速记按日期和时间自动命名。");
+        ? tr("文件名：{0}.md", [this.plugin.creationDate(this.now)])
+        : tr("速记按日期和时间自动命名。"));
     }
-    if (this.kind === "diary") this.diaryHint=element(this.contentEl, "p", "setting-item-description", "属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。");
+    if (this.kind === "diary") this.diaryHint=element(this.contentEl, "p", "setting-item-description", tr("属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。"));
     if (this.kind !== "folder") this.properties = new CreationProperties(this.plugin, this.contentEl,compact);
     if(compact){this.properties.extraParent.prepend(location);if(this.diaryHint)this.properties.extraParent.append(this.diaryHint);}
     this.errorEl = element(this.contentEl, "p", "nc-create-error");
     this.errorEl.setAttribute("role", "alert");
     const actions = element(this.contentEl, "div", "nc-modal-actions");
-    if(compact){actions.classList.add("nc-creation-light-footer");actions.append(this.filenameHint);}else button(actions, "取消", null, () => this.close());
-    this.createButton = button(actions, "创建", null, () => this.submit(), "mod-cta");
+    if(compact){actions.classList.add("nc-creation-light-footer");actions.append(this.filenameHint);}else button(actions, tr("取消"), null, () => this.close());
+    this.createButton = button(actions, tr("创建"), null, () => this.submit(), "mod-cta");
     // Focus the dialog, not a text field: mobile users see the entire form
     // before choosing to type, without opening the software keyboard.
     this.modalEl.tabIndex = -1;
@@ -555,12 +558,12 @@ class CreateItemModal extends Modal {
 class DisplayOptionsModal extends Modal {
   constructor(plugin,sorting=false){super(plugin.app);this.plugin=plugin;this.sorting=sorting;this.draft=sorting?{sortBy:plugin.settings.sortBy,sortDirection:plugin.settings.sortDirection}:{folderLayout:plugin.settings.folderLayout,iconSize:plugin.settings.iconSize,cardSize:plugin.settings.cardSize};sheet(this);}
   onOpen(){
-    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label",this.sorting?"排序":"显示方式");this.titleEl.textContent=this.sorting?"排序":"显示方式";this.contentEl.classList.add("nc-display-content");
+    this.modalEl.classList.add("nc-display-sheet");this.modalEl.setAttribute("role","dialog");this.modalEl.setAttribute("aria-label",this.sorting?tr("排序"):tr("显示方式"));this.titleEl.textContent=this.sorting?tr("排序"):tr("显示方式");this.contentEl.classList.add("nc-display-content");
     const group=(label,choices,key,icons=false)=>{const wrap=element(this.contentEl,"div","nc-display-group");if(!icons)element(wrap,"span","nc-display-caption",label);const options=element(wrap,"div",icons?"nc-display-tiles":"nc-display-segments");options.setAttribute("role","group");options.setAttribute("aria-label",label);const field=()=>typeof key==="function"?key():key;const update=()=>{for(const b of options.children)b.setAttribute("aria-pressed",String(this.draft[field()]===b.dataset.value));options.style.setProperty("--nc-selected-index",Math.max(0,choices.findIndex(([id])=>id===this.draft[field()])));};for(const [id,text,icon]of choices){const b=button(options,text,icons?icon:null,()=>{this.draft[field()]=id;update();if(field()==="folderLayout")this.updateSize();this.apply();});b.dataset.value=id;if(icons){const check=element(b,"span","nc-display-check");check.setAttribute("aria-hidden","true");setIcon(check,"check");}}update();return options;};
-    if(!this.sorting){group("布局",[["horizontal","图标","layout-grid"],["vertical","列表","list"],["cards","卡片","panels-top-left"]],"folderLayout",true);
-    this.sizeOptions=group("项目大小",[["small","小"],["medium","中"],["large","大"]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");}
-    if(this.sorting){group("排序",[["modified","修改时间"],["name","名称"],["created","创建时间"]],"sortBy");
-    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","","新到旧");this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label","倒序 / 新到旧");this.descending.checked=this.draft.sortDirection==="desc";this.descending.addEventListener("change",()=>{this.draft.sortDirection=this.descending.checked?"desc":"asc";this.apply();});}
+    if(!this.sorting){group(tr("布局"),[["horizontal",tr("图标"),"layout-grid"],["vertical",tr("列表"),"list"],["cards",tr("卡片"),"panels-top-left"]],"folderLayout",true);
+    this.sizeOptions=group(tr("项目大小"),[["small",tr("小")],["medium",tr("中")],["large",tr("大")]],()=>this.draft.folderLayout==="cards"?"cardSize":"iconSize");}
+    if(this.sorting){group(tr("排序"),[["modified",tr("修改时间")],["name",tr("名称")],["created",tr("创建时间")]],"sortBy");
+    const row=element(this.contentEl,"label","nc-display-order");element(row,"span","",tr("新到旧"));this.descending=element(row,"input");this.descending.type="checkbox";this.descending.setAttribute("role","switch");this.descending.setAttribute("aria-label",tr("倒序 / 新到旧"));this.descending.checked=this.draft.sortDirection==="desc";this.descending.addEventListener("change",()=>{this.draft.sortDirection=this.descending.checked?"desc":"asc";this.apply();});}
     this.errorEl=element(this.contentEl,"p","nc-create-error");this.errorEl.setAttribute("role","alert");
     if(!this.sorting)this.updateSize();
   }
@@ -569,7 +572,7 @@ class DisplayOptionsModal extends Modal {
     this.plugin.scheduleViewRefresh();
     this.errorEl.textContent="";
     // Keep fast repeated choices in order; closing the sheet does not cancel saving.
-    this.saveQueue=(this.saveQueue||Promise.resolve()).then(()=>this.plugin.saveSettings()).catch(error=>{this.errorEl.textContent=`保存失败：${error.message}`;new Notice(`显示设置保存失败：${error.message}`);});
+    this.saveQueue=(this.saveQueue||Promise.resolve()).then(()=>this.plugin.saveSettings()).catch(error=>{this.errorEl.textContent=tr("保存失败：{0}", [error.message]);new Notice(tr("显示设置保存失败：{0}", [error.message]));});
   }
   updateSize(){const key=this.draft.folderLayout==="cards"?"cardSize":"iconSize";for(const b of this.sizeOptions.children)b.setAttribute("aria-pressed",String(b.dataset.value===this.draft[key]));this.sizeOptions.style.setProperty("--nc-selected-index",Math.max(0,["small","medium","large"].indexOf(this.draft[key])));}
   onClose(){this.contentEl.empty();}
@@ -579,15 +582,15 @@ function enhance(BasePlugin, core) {
   class RenameFolderModal extends Modal {
     constructor(plugin, folder) { super(plugin.app); sheet(this); this.plugin = plugin; this.folder = folder; this.renaming = false; }
     onOpen() {
-      this.titleEl.textContent = "重命名文件夹";
+      this.titleEl.textContent = tr("重命名文件夹");
       element(this.contentEl, "p", "setting-item-description", this.folder.path);
       this.input = element(this.contentEl, "input", "nc-create-input");
       this.input.type = "text"; this.input.value = this.folder.name;
-      this.input.setAttribute("aria-label", "文件夹名称");
+      this.input.setAttribute("aria-label", tr("文件夹名称"));
       this.errorEl = element(this.contentEl, "p", "nc-create-error"); this.errorEl.setAttribute("role", "alert");
       const actions = element(this.contentEl, "div", "nc-modal-actions");
-      button(actions, "取消", null, () => this.close());
-      this.renameButton = button(actions, "重命名", "pencil", () => this.submit(), "mod-cta");
+      button(actions, tr("取消"), null, () => this.close());
+      this.renameButton = button(actions, tr("重命名"), "pencil", () => this.submit(), "mod-cta");
       this.input.addEventListener("keydown", event => {
         if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); this.submit(); }
       });
@@ -610,27 +613,27 @@ function enhance(BasePlugin, core) {
       this.file = this.items[0]; this.operation = operation; this.block = block; this.targetPath = ""; this.moving = false;
     }
     onOpen() {
-      const action = this.operation === "copy" ? "复制" : "移动";
-      this.titleEl.textContent = this.operation === "choose" ? "选择创建位置" : this.batch ? `批量${action}` : this.file instanceof TFolder ? "移动文件夹" : "移动文件";
+      const action = this.operation === "copy" ? tr("复制") : tr("移动");
+      this.titleEl.textContent = this.operation === "choose" ? tr("选择创建位置") : this.batch ? tr("批量{0}", [action]) : this.file instanceof TFolder ? tr("移动文件夹") : tr("移动文件");
       this.modalEl.addClass("nc-file-action-modal");
       applyAppearance(this.modalEl, this.plugin.settings);
       applyFolderColor(this.modalEl, this.plugin.settings);
-      if (this.operation !== "choose") element(this.contentEl, "p", "", this.batch ? `已选择 ${this.items.length} 个项目` : this.file.path);
+      if (this.operation !== "choose") element(this.contentEl, "p", "", this.batch ? tr("已选择 {0} 个项目", [this.items.length]) : this.file.path);
       this.search = element(this.contentEl, "input", "nc-create-input");
-      this.search.type = "search"; this.search.placeholder = "搜索所有可见文件夹";
-      this.search.setAttribute("aria-label", "搜索目标文件夹");
+      this.search.type = "search"; this.search.placeholder = tr("搜索所有可见文件夹");
+      this.search.setAttribute("aria-label", tr("搜索目标文件夹"));
       this.navigation = element(this.contentEl, "nav", "nc-picker-navigation");
-      this.navigation.setAttribute("aria-label", "目标文件夹路径");
-      this.homeButton = button(this.navigation, "首页", "home", () => this.openFolder(""));
-      this.upButton = button(this.navigation, "上一级", "arrow-up", () => this.openFolder(this.targetPath.split("/").slice(0, -1).join("/")));
+      this.navigation.setAttribute("aria-label", tr("目标文件夹路径"));
+      this.homeButton = button(this.navigation, tr("首页"), "home", () => this.openFolder(""));
+      this.upButton = button(this.navigation, tr("上一级"), "arrow-up", () => this.openFolder(this.targetPath.split("/").slice(0, -1).join("/")));
       this.pathEl = element(this.navigation, "span", "nc-picker-path");
       this.list = element(this.contentEl, "div", "nc-folder-picker");
       this.targetEl = element(this.contentEl, "p", "setting-item-description");
       this.targetEl.setAttribute("aria-live", "polite");
       this.errorEl = element(this.contentEl, "p", "nc-create-error"); this.errorEl.setAttribute("role", "alert");
       const actions = element(this.contentEl, "div", "nc-modal-actions");
-      this.cancelButton = button(actions, "取消", null, () => this.close());
-      this.moveButton = button(actions, "确认", this.operation === "copy" ? "copy" : "folder-input", () => this.submit(), "mod-cta");
+      this.cancelButton = button(actions, tr("取消"), null, () => this.close());
+      this.moveButton = button(actions, tr("确认"), this.operation === "copy" ? "copy" : "folder-input", () => this.submit(), "mod-cta");
       this.search.addEventListener("input", () => this.renderFolders());
       this.renderFolders();
     }
@@ -649,27 +652,27 @@ function enhance(BasePlugin, core) {
       const current = this.targetPath ? this.app.vault.getAbstractFileByPath(this.targetPath) : this.app.vault.getRoot();
       const valid = folders.includes(current) && this.validFolder(current);
       const sameParent = valid && this.items.some(item => item.parent === current);
-      this.pathEl.textContent = this.targetPath || "首页"; this.pathEl.title = this.targetPath || "库根目录";
+      this.pathEl.textContent = this.targetPath || tr("首页"); this.pathEl.title = this.targetPath || tr("库根目录");
       this.homeButton.disabled = this.moving;
       this.upButton.disabled = this.moving || !this.targetPath;
       this.search.disabled = this.cancelButton.disabled = this.moving;
       this.moveButton.disabled = this.moving || !valid || sameParent;
-      this.targetEl.textContent = !valid ? "当前目标文件夹已不存在或已隐藏，请重新选择。"
-        : `${this.operation === "choose" ? "创建位置" : this.operation === "copy" ? "复制到" : "移动到"}：${this.targetPath || "首页（库根目录）"}${sameParent ? "（所选项目已在此目录，请选择其他目录）" : ""}`;
+      this.targetEl.textContent = !valid ? tr("当前目标文件夹已不存在或已隐藏，请重新选择。")
+        : `${this.operation === "choose" ? tr("创建位置") : this.operation === "copy" ? tr("复制到") : tr("移动到")}：${this.targetPath || tr("首页（库根目录）")}${sameParent ? tr("（所选项目已在此目录，请选择其他目录）") : ""}`;
       for (const folder of folders) {
         const path = folder.isRoot() ? "" : folder.path;
         if (!this.validFolder(folder)) continue;
-        if (query ? !(path || "首页 根目录").toLocaleLowerCase().includes(query) : folder.isRoot() || folder.parent !== current) continue;
-        const label = query ? path || "首页（库根目录）" : folder.name;
+        if (query ? !(path || tr("首页 根目录")).toLocaleLowerCase().includes(query) : folder.isRoot() || folder.parent !== current) continue;
+        const label = query ? path || tr("首页（库根目录）") : folder.name;
         const row = button(this.list, label, "folder", () => this.openFolder(path), "nc-picker-folder");
         const icon = row.querySelector(".nc-button-icon"); icon.replaceChildren();
         folderGlyph(icon, this.plugin.settings.folderIconStyle);
-        row.setAttribute("aria-label", `打开目标文件夹：${path || "根目录"}`);
-        row.title = path || "库根目录";
+        row.setAttribute("aria-label", tr("打开目标文件夹：{0}", [path || tr("根目录")]));
+        row.title = path || tr("库根目录");
         setIcon(element(row, "span", "nc-picker-arrow"), "chevron-right");
         row.disabled = this.moving;
       }
-      if (!this.list.children.length) element(this.list, "p", "setting-item-description", query ? "没有匹配的文件夹" : "此目录没有可选的子文件夹");
+      if (!this.list.children.length) element(this.list, "p", "setting-item-description", query ? tr("没有匹配的文件夹") : tr("此目录没有可选的子文件夹"));
     }
     async submit() {
       if (this.moving) return;
@@ -699,12 +702,12 @@ function enhance(BasePlugin, core) {
   class DeleteFileModal extends Modal {
     constructor(plugin, file) { super(plugin.app); sheet(this); this.plugin = plugin; this.file = file; this.deleting = false; }
     onOpen() {
-      this.titleEl.textContent = "删除文件";
-      element(this.contentEl, "p", "", `将 ${this.file.path} 移入笔记库的 .trash 回收站。`);
+      this.titleEl.textContent = tr("删除文件");
+      element(this.contentEl, "p", "", tr("将 {0} 移入笔记库的 .trash 回收站。", [this.file.path]));
       this.errorEl = element(this.contentEl, "p", "nc-create-error"); this.errorEl.setAttribute("role", "alert");
       const actions = element(this.contentEl, "div", "nc-modal-actions");
-      button(actions, "取消", null, () => this.close());
-      this.deleteButton = button(actions, "移至回收站", "trash-2", () => this.submit(), "mod-warning");
+      button(actions, tr("取消"), null, () => this.close());
+      this.deleteButton = button(actions, tr("移至回收站"), "trash-2", () => this.submit(), "mod-warning");
     }
     async submit() {
       if (this.deleting) return;
@@ -726,8 +729,8 @@ function enhance(BasePlugin, core) {
       applyDeviceProfile(root, this.app);
       element(root, "h2", "nc-settings-title", "Mobile Navigator");
       const tabs = element(root, "div", "nc-settings-tabs");
-      tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", "设置分类");
-      const categories = [["home", "主页", "home"], ["display", "显示", "layout-grid"], ["filter", "筛选", "filter"], ["automation", "自动化", "refresh-cw"]];
+      tabs.setAttribute("role", "tablist"); tabs.setAttribute("aria-label", tr("设置分类"));
+      const categories = [["home", tr("主页"), "home"], ["display", tr("显示"), "layout-grid"], ["filter", tr("筛选"), "filter"], ["automation", tr("自动化"), "refresh-cw"]];
       const panels = new Map(), buttons = new Map();
       const instance = this.plugin.settingsPanelSequence = (this.plugin.settingsPanelSequence || 0) + 1;
       const select = (id, focus = false) => {
@@ -763,14 +766,14 @@ function enhance(BasePlugin, core) {
       };
       const take = (key, parent) => {
         const item = inherited.get(key);
-        if (!item) throw new Error(`缺少设置项：${key}`);
+        if (!item) throw new Error(tr("缺少设置项：{0}", [key]));
         parent.appendChild(item); inherited.delete(key); return item;
       };
-      const version = group("home", "插件版本");
-      new Setting(version).setName(`当前版本 ${this.plugin.manifest.version}`);
+      const version = group("home", tr("插件版本"));
+      new Setting(version).setName(tr("当前版本 {0}", [this.plugin.manifest.version]));
       const fundingUrl = this.plugin.manifest.fundingUrl;
       if (typeof fundingUrl === "string" && fundingUrl) {
-        const support = new Setting(version).setName("支持开发");
+        const support = new Setting(version).setName(tr("支持开发"));
         const link = element(support.controlEl, "a", "external-link nc-support-badge");
         link.href = fundingUrl;
         link.target = "_blank";
@@ -780,71 +783,71 @@ function enhance(BasePlugin, core) {
         setIcon(icon, "coffee");
         element(link, "span", "", "Buy Me a Coffee");
       }
-      const home = group("home", "首页设置");
+      const home = group("home", tr("首页设置"));
       const initialize = take("initialize", home);
-      initialize.querySelector(".setting-item-name").textContent = "初始化当前库";
-      element(home, "p", "nc-settings-description", "笔记和文件夹在当前标签页打开；进入首页后清空该标签页的浏览历史。");
-      new Setting(home).setName("打开Mobile Navigator").setDesc("从这里或左侧首页图标进入文件夹卡片。").addButton(b => b.setButtonText("打开导航").setCta().onClick(() => this.plugin.openCards()));
-      new Setting(home).setName("使用导航页作为默认主页").setDesc("启动 Obsidian 和点击加号新建标签页时，打开导航首页。默认开启。").addToggle(t => t.setValue(this.plugin.settings.navigatorAsHomepage).onChange(async value => {
+      initialize.querySelector(".setting-item-name").textContent = tr("初始化当前库");
+      element(home, "p", "nc-settings-description", tr("笔记和文件夹在当前标签页打开；进入首页后清空该标签页的浏览历史。"));
+      new Setting(home).setName(tr("打开Mobile Navigator")).setDesc(tr("从这里或左侧首页图标进入文件夹卡片。")).addButton(b => b.setButtonText(tr("打开导航")).setCta().onClick(() => this.plugin.openCards()));
+      new Setting(home).setName(tr("使用导航页作为默认主页")).setDesc(tr("启动 Obsidian 和点击加号新建标签页时，打开导航首页。默认开启。")).addToggle(t => t.setValue(this.plugin.settings.navigatorAsHomepage).onChange(async value => {
         this.plugin.settings.navigatorAsHomepage = value;
         await this.plugin.saveSettings(); if (value) this.plugin.scheduleEmptyHomepage();
       }));
       take("homePath", home); take("homeFileName", home);
-      take("ribbonIcon", home).querySelector(".setting-item-description").textContent = "在左侧工具栏显示首页入口，点击在当前标签页打开导航首页。";
-      this.plugin.workbench.renderSettings(group("home", "工作台"), group("home", "日记与速记"));
-      const pages = group("home", "导航页管理");
-      take("navigatorPageTemplate", pages).querySelector(".setting-item-description").textContent = "用于创建插件托管的目录页。必须包含 {{navigator}}；插件只会更新自动导航区域。";
+      take("ribbonIcon", home).querySelector(".setting-item-description").textContent = tr("在左侧工具栏显示首页入口，点击在当前标签页打开导航首页。");
+      this.plugin.workbench.renderSettings(group("home", tr("工作台")), group("home", tr("日记与速记")));
+      const pages = group("home", tr("导航页管理"));
+      take("navigatorPageTemplate", pages).querySelector(".setting-item-description").textContent = tr("用于创建插件托管的目录页。必须包含 {{navigator}}；插件只会更新自动导航区域。");
       pages.appendChild(templateEditor);
       const textarea = templateEditor.querySelector("textarea"); textarea.rows = 10; textarea.style.minHeight = "200px";
       take("rebuildAll", pages);
-      new Setting(pages).setName("删除全部导航页").setDesc("包含 Home 和孤立导航页。移至 .trash 后暂停自动生成，不删除普通笔记。").addButton(b => b.setButtonText("删除全部导航页…").setWarning().onClick(() => this.plugin.deleteAllNavigatorPages()));
-      const display = group("display", "卡片与文件列表");
-      new Setting(display).setName("颜色风格").setDesc("独立选择雾绿、柔紫、暖纸、雾蓝或跟随 Obsidian；自动适配浅色与深色，不改变布局和卡片形状。").addDropdown(d => {
+      new Setting(pages).setName(tr("删除全部导航页")).setDesc(tr("包含 Home 和孤立导航页。移至 .trash 后暂停自动生成，不删除普通笔记。")).addButton(b => b.setButtonText(tr("删除全部导航页…")).setWarning().onClick(() => this.plugin.deleteAllNavigatorPages()));
+      const display = group("display", tr("卡片与文件列表"));
+      new Setting(display).setName(tr("颜色风格")).setDesc(tr("独立选择雾绿、柔紫、暖纸、雾蓝或跟随 Obsidian；自动适配浅色与深色，不改变布局和卡片形状。")).addDropdown(d => {
         for (const [value, label] of COLOR_STYLES) d.addOption(value, label);
         d.setValue(this.plugin.settings.colorStyle).onChange(value => this.plugin.setColorStyle(value));
       });
-      new Setting(display).setName("UI 风格").setDesc("选择圆角、方格、纸页或无框画廊等排版，与上方颜色风格自由组合。只影响插件的导航页面。").addDropdown(d => {
+      new Setting(display).setName(tr("UI 风格")).setDesc(tr("选择圆角、方格、纸页或无框画廊等排版，与上方颜色风格自由组合。只影响插件的导航页面。")).addDropdown(d => {
         for (const [value, label] of SKINS) d.addOption(value, label);
         d.setValue(this.plugin.settings.skin).onChange(value => this.plugin.setSkin(value));
       });
-      new Setting(display).setName("浏览视图").setDesc("选择图标、列表或首图加正文的卡片，也可在导航页的“显示”菜单切换。").addDropdown(d => {
+      new Setting(display).setName(tr("浏览视图")).setDesc(tr("选择图标、列表或首图加正文的卡片，也可在导航页的“显示”菜单切换。")).addDropdown(d => {
         for (const [layout, label] of VIEW_LAYOUTS) d.addOption(layout, label);
         d.setValue(this.plugin.settings.folderLayout).onChange(value => this.plugin.setFolderLayout(value));
       });
-      new Setting(display).setName("显示文件和文件夹操作按钮").setDesc("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。").addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
-      new Setting(display).setName("图标视图大小").setDesc("手机小／中／大分别每行显示 4／3／2 个项目，也可在导航页的“显示”菜单调整；列表视图不受影响。").addDropdown(d => {
+      new Setting(display).setName(tr("显示文件和文件夹操作按钮")).setDesc(tr("在图标或预览缩略图右上角叠放竖向三点按钮，点击打开操作菜单。建议 iOS 和 iPad 开启此项，避免长按操作不便。")).addToggle(t => t.setValue(this.plugin.settings.showItemMenuButton).onChange(value => this.plugin.setItemMenuButton(value)));
+      new Setting(display).setName(tr("图标视图大小")).setDesc(tr("手机小／中／大分别每行显示 4／3／2 个项目，也可在导航页的“显示”菜单调整；列表视图不受影响。")).addDropdown(d => {
         for (const [size, label] of ICON_SIZES) d.addOption(size, label);
         d.setValue(this.plugin.settings.iconSize).onChange(value => this.plugin.setIconSize(value));
       });
-      new Setting(display).setName("卡片视图大小").setDesc("通常小、中、大显示约 6、10、14 行正文；方格资料柜采用单列条目，分别约 2、3、5 行。其余皮肤手机小／中为双列、大为单列；无框画廊的文字封面按比例裁切。").addDropdown(d => {
+      new Setting(display).setName(tr("卡片视图大小")).setDesc(tr("通常小、中、大显示约 6、10、14 行正文；方格资料柜采用单列条目，分别约 2、3、5 行。其余皮肤手机小／中为双列、大为单列；无框画廊的文字封面按比例裁切。")).addDropdown(d => {
         for (const [size, label] of ICON_SIZES) d.addOption(size, label);
         d.setValue(this.plugin.settings.cardSize).onChange(value => this.plugin.setCardSize(value));
       });
-      const widthSetting = new Setting(display).setName("浏览区域宽度").setDesc("三种视图共用，默认铺满导航页。拖动滑条或点击按钮调整两侧留白。");
+      const widthSetting = new Setting(display).setName(tr("浏览区域宽度")).setDesc(tr("三种视图共用，默认铺满导航页。拖动滑条或点击按钮调整两侧留白。"));
       const widthControl = element(widthSetting.controlEl, "div", "nc-width-control");
-      const widthSlider = element(widthControl, "input"); widthSlider.type = "range"; widthSlider.min = "60"; widthSlider.max = "100"; widthSlider.step = "5"; widthSlider.setAttribute("aria-label", "浏览区域宽度");
+      const widthSlider = element(widthControl, "input"); widthSlider.type = "range"; widthSlider.min = "60"; widthSlider.max = "100"; widthSlider.step = "5"; widthSlider.setAttribute("aria-label", tr("浏览区域宽度"));
       const widthValue = element(widthControl, "output"); widthValue.setAttribute("aria-live", "polite");
       const widthButtons = element(widthControl, "div", "nc-width-buttons");
       const updateWidth = value => { widthSlider.value = String(value); widthValue.textContent = `${value}%`; widthSlider.setAttribute("aria-valuetext", `${value}%`); };
       const saveWidth = async value => { updateWidth(value); await this.plugin.setNavigationWidth(value); };
-      button(widthButtons, "窄一点", null, () => saveWidth(Math.max(60, Number(widthSlider.value) - 5)));
-      button(widthButtons, "宽一点", null, () => saveWidth(Math.min(100, Number(widthSlider.value) + 5)));
-      button(widthButtons, "铺满", null, () => saveWidth(100)); updateWidth(this.plugin.settings.navigationWidth);
-      widthSlider.addEventListener("input", () => saveWidth(Number(widthSlider.value)).catch(error => new Notice(`宽度未保存：${error.message}`)));
-      const textSetting = new Setting(display).setName("文字大小").setDesc("拖动滑条或点击刻度，调整名称、日期、预览和工具栏文字。三种视图均生效，默认 100%。");
+      button(widthButtons, tr("窄一点"), null, () => saveWidth(Math.max(60, Number(widthSlider.value) - 5)));
+      button(widthButtons, tr("宽一点"), null, () => saveWidth(Math.min(100, Number(widthSlider.value) + 5)));
+      button(widthButtons, tr("铺满"), null, () => saveWidth(100)); updateWidth(this.plugin.settings.navigationWidth);
+      widthSlider.addEventListener("input", () => saveWidth(Number(widthSlider.value)).catch(error => new Notice(tr("宽度未保存：{0}", [error.message]))));
+      const textSetting = new Setting(display).setName(tr("文字大小")).setDesc(tr("拖动滑条或点击刻度，调整名称、日期、预览和工具栏文字。三种视图均生效，默认 100%。"));
       const textControl = element(textSetting.controlEl, "div", "nc-text-size-control");
       const textValue = element(textControl, "output", "nc-text-size-value");
       textValue.setAttribute("aria-live", "polite");
       const slider = element(textControl, "input", "nc-text-size-slider");
       slider.type = "range"; slider.min = "80"; slider.max = "150"; slider.step = "10";
-      slider.value = String(this.plugin.settings.textSize); slider.setAttribute("aria-label", "文字大小");
+      slider.value = String(this.plugin.settings.textSize); slider.setAttribute("aria-label", tr("文字大小"));
       const ticks = element(textControl, "div", "nc-text-size-ticks");
-      ticks.setAttribute("role", "group"); ticks.setAttribute("aria-label", "文字大小刻度");
+      ticks.setAttribute("role", "group"); ticks.setAttribute("aria-label", tr("文字大小刻度"));
       const textPreview = element(textControl, "div", "nc-text-size-preview");
-      textPreview.setAttribute("aria-label", "文字大小实时预览");
-      element(textPreview, "div", "nc-text-preview-title", "我的笔记 · Reading Notes");
-      element(textPreview, "div", "nc-text-preview-meta", "10月3日 · 12 项");
-      element(textPreview, "div", "nc-text-preview-body", "记录想法，整理知识，随时回顾。");
+      textPreview.setAttribute("aria-label", tr("文字大小实时预览"));
+      element(textPreview, "div", "nc-text-preview-title", tr("我的笔记 · Reading Notes"));
+      element(textPreview, "div", "nc-text-preview-meta", tr("10月3日 · 12 项"));
+      element(textPreview, "div", "nc-text-preview-body", tr("记录想法，整理知识，随时回顾。"));
       const updateTextSize = value => {
         slider.value = String(value); slider.setAttribute("aria-valuetext", `${value}%`);
         textValue.textContent = `${value}%`;
@@ -855,26 +858,26 @@ function enhance(BasePlugin, core) {
         const tick = button(ticks, String(size), null, () => {
           updateTextSize(size); return this.plugin.setTextSize(size);
         }, "nc-text-size-tick");
-        tick.dataset.size = String(size); tick.setAttribute("aria-label", `文字大小：${size}%`);
+        tick.dataset.size = String(size); tick.setAttribute("aria-label", tr("文字大小：{0}%", [size]));
       }
       updateTextSize(this.plugin.settings.textSize);
       slider.addEventListener("input", () => {
         const value = Number(slider.value); updateTextSize(value);
-        this.plugin.setTextSize(value).catch(error => new Notice(`文字大小保存失败：${error.message}`));
+        this.plugin.setTextSize(value).catch(error => new Notice(tr("文字大小保存失败：{0}", [error.message])));
       });
-      new Setting(display).setName("显示文件夹导航 Markdown").setDesc("在文件列表中显示各文件夹的导航页；关闭则隐藏，包括主页导航文件。").addToggle(t => t.setValue(!this.plugin.settings.hideNavigatorFiles).onChange(async value => {
+      new Setting(display).setName(tr("显示文件夹导航 Markdown")).setDesc(tr("在文件列表中显示各文件夹的导航页；关闭则隐藏，包括主页导航文件。")).addToggle(t => t.setValue(!this.plugin.settings.hideNavigatorFiles).onChange(async value => {
         this.plugin.settings.hideNavigatorFiles = !value; this.plugin.updateHiddenFileStyles(); await this.plugin.saveSettings();
       }));
       take("pinMocToTop", display);
-      const folderIcons = group("display", "文件夹图标");
+      const folderIcons = group("display", tr("文件夹图标"));
       folderIcons.classList.add("nc-folder-icon-settings");
-      element(folderIcons, "p", "nc-settings-description", "选择喜欢的风格，图标和列表视图均生效。所有样式使用相同尺寸，预览与导航页同步。红黄蓝标记颜色仍优先显示。");
-      const palette = new Setting(folderIcons).setName("图标颜色");
+      element(folderIcons, "p", "nc-settings-description", tr("选择喜欢的风格，图标和列表视图均生效。所有样式使用相同尺寸，预览与导航页同步。红黄蓝标记颜色仍优先显示。"));
+      const palette = new Setting(folderIcons).setName(tr("图标颜色"));
       const gallery = element(folderIcons, "div", "nc-folder-style-gallery");
-      gallery.setAttribute("role", "group"); gallery.setAttribute("aria-label", "文件夹图标样式");
+      gallery.setAttribute("role", "group"); gallery.setAttribute("aria-label", tr("文件夹图标样式"));
       const custom = element(palette.controlEl, "div", "nc-folder-custom-color");
       const colorInput = element(custom, "input", "nc-folder-color-input");
-      colorInput.type = "color"; colorInput.setAttribute("aria-label", "文件夹颜色");
+      colorInput.type = "color"; colorInput.setAttribute("aria-label", tr("文件夹颜色"));
       const colorValue = element(custom, "output", "nc-folder-color-value");
       const refreshFolderChoices = () => {
         applyFolderColor(gallery, this.plugin.settings);
@@ -886,34 +889,34 @@ function enhance(BasePlugin, core) {
         const save = this.plugin.setFolderAppearance(changes);
         refreshFolderChoices(); return save;
       };
-      palette.addDropdown(d => d.addOption("theme", "跟随主题色").addOption("custom", "自定义颜色")
+      palette.addDropdown(d => d.addOption("theme", tr("跟随主题色")).addOption("custom", tr("自定义颜色"))
         .setValue(this.plugin.settings.folderIconColorMode).onChange(mode => changeFolderAppearance({ mode })));
       // Keep the native color picker beside its mode selector in both layouts.
       palette.controlEl.appendChild(custom);
-      colorInput.addEventListener("input", () => changeFolderAppearance({ color: colorInput.value }).catch(error => new Notice(`图标颜色保存失败：${error.message}`)));
+      colorInput.addEventListener("input", () => changeFolderAppearance({ color: colorInput.value }).catch(error => new Notice(tr("图标颜色保存失败：{0}", [error.message]))));
       for (const [style, label] of FOLDER_ICON_STYLES) {
         const choice = button(gallery, label, null, () => changeFolderAppearance({ style }), "nc-folder-style-choice");
-        choice.dataset.style = style; choice.setAttribute("aria-label", `文件夹图标：${label}`);
+        choice.dataset.style = style; choice.setAttribute("aria-label", tr("文件夹图标：{0}", [label]));
         const preview = element(choice, "span", "nc-folder-style-preview"); folderGlyph(preview, style);
         choice.prepend(preview);
         const check = element(choice, "span", "nc-folder-style-check"); check.setAttribute("aria-hidden", "true"); setIcon(check, "check");
       }
       refreshFolderChoices();
-      const types = group("filter", "文件类型"); take("visibleExtensions", types);
-      const hidden = group("filter", "隐藏文件夹");
-      new Setting(hidden).setName("显示 0 项文件夹").setDesc("关闭后隐藏没有可浏览文件的目录；包含子目录中的文件，按当前文件类型和隐藏规则计数。").addToggle(t => t.setValue(this.plugin.settings.showEmptyFolders !== false).onChange(async value => {
+      const types = group("filter", tr("文件类型")); take("visibleExtensions", types);
+      const hidden = group("filter", tr("隐藏文件夹"));
+      new Setting(hidden).setName(tr("显示 0 项文件夹")).setDesc(tr("关闭后隐藏没有可浏览文件的目录；包含子目录中的文件，按当前文件类型和隐藏规则计数。")).addToggle(t => t.setValue(this.plugin.settings.showEmptyFolders !== false).onChange(async value => {
         this.plugin.settings.showEmptyFolders = value; await this.plugin.saveSettings(); this.plugin.scheduleViewRefresh();
       }));
-      new Setting(hidden).setName("隐藏附件文件夹").setDesc("自动隐藏任意层级的 attachments、Attachments、attachment 和 attenments 文件夹及其中的内容。默认开启。").addToggle(t => t.setValue(this.plugin.settings.hideAttachmentFolders).onChange(async value => {
+      new Setting(hidden).setName(tr("隐藏附件文件夹")).setDesc(tr("自动隐藏任意层级的 attachments、Attachments、attachment 和 attenments 文件夹及其中的内容。默认开启。")).addToggle(t => t.setValue(this.plugin.settings.hideAttachmentFolders).onChange(async value => {
         this.plugin.settings.hideAttachmentFolders = value; await this.plugin.saveSettings(); this.plugin.scheduleNavigationSettingsRefresh();
       }));
-      new Setting(hidden).setName("隐藏 webviews 文件夹").setDesc("自动隐藏任意层级的 webviews 工具数据目录及其中的内容，名称不区分大小写。默认开启。").addToggle(t => t.setValue(this.plugin.settings.hideWebviewsFolders).onChange(async value => {
+      new Setting(hidden).setName(tr("隐藏 webviews 文件夹")).setDesc(tr("自动隐藏任意层级的 webviews 工具数据目录及其中的内容，名称不区分大小写。默认开启。")).addToggle(t => t.setValue(this.plugin.settings.hideWebviewsFolders).onChange(async value => {
         this.plugin.settings.hideWebviewsFolders = value; await this.plugin.saveSettings(); this.plugin.scheduleNavigationSettingsRefresh();
       }));
-      const excludes = group("filter", "自定义排除");
+      const excludes = group("filter", tr("自定义排除"));
       for (const key of ["excludedFolders", "excludedFolderNames", "excludedFileNames"]) take(key, excludes);
-      const update = group("automation", "导航自动更新"); take("autoRebuild", update);
-      new Setting(update).setName("实时更新等待时间").setDesc("文件变化后合并更新。默认 250 毫秒；连续操作会排队，避免同时写入。").addDropdown(d => d.addOption("100", "100 毫秒").addOption("250", "250 毫秒").addOption("500", "500 毫秒").addOption("1000", "1 秒").setValue(String(this.plugin.settings.updateDelay)).onChange(async value => {
+      const update = group("automation", tr("导航自动更新")); take("autoRebuild", update);
+      new Setting(update).setName(tr("实时更新等待时间")).setDesc(tr("文件变化后合并更新。默认 250 毫秒；连续操作会排队，避免同时写入。")).addDropdown(d => d.addOption("100", tr("100 毫秒")).addOption("250", tr("250 毫秒")).addOption("500", tr("500 毫秒")).addOption("1000", tr("1 秒")).setValue(String(this.plugin.settings.updateDelay)).onChange(async value => {
         this.plugin.settings.updateDelay = Number(value); await this.plugin.saveSettings();
       }));
       take("createMissingMoc", update);
@@ -970,7 +973,7 @@ function enhance(BasePlugin, core) {
       this.cardLifecycleActive = true;
       this.plugin.cardElements.add(this.contentEl);
       this.plugin.cardBlocks.add(this);
-      this.ready = this.render().catch(error => new Notice(`导航显示失败：${error.message}`));
+      this.ready = this.render().catch(error => new Notice(tr("导航显示失败：{0}", [error.message])));
     }
     onunload() {
       this.cardLifecycleActive = false;
@@ -1036,30 +1039,30 @@ function enhance(BasePlugin, core) {
     }
     pageTitle() {
       if(this.folderPath)return this.folderPath.split("/").filter(Boolean).at(-1);
-      return ({ folders:"所有文件夹",filtered:this.filterPage?.name||"筛选文件夹", notes: "所有文件", calendar: "日历", reading: "继续阅读", tasks: "待办清单", tags: "标签漫游", search: "搜索", favorites: "收藏", all: "文件", recent: "最近", md: "MD 笔记", pdf: "PDF 文档", canvas: "Canvas", tagged: "颜色标记", red: "红色标记", yellow: "黄色标记", blue: "蓝色标记" })[this.navigationView] || "首页";
+      return ({ folders:tr("所有文件夹"),filtered:this.filterPage?.name||tr("筛选文件夹"), notes: tr("所有文件"), calendar: tr("日历"), reading: tr("继续阅读"), tasks: tr("待办清单"), tags: tr("标签漫游"), search: tr("搜索"), favorites: tr("收藏"), all: tr("文件"), recent: tr("最近"), md: tr("MD 笔记"), pdf: tr("PDF 文档"), canvas: "Canvas", tagged: tr("颜色标记"), red: tr("红色标记"), yellow: tr("黄色标记"), blue: tr("蓝色标记") })[this.navigationView] || tr("首页");
     }
     async renderDesktopShell(page,header,quickBar,content,scan,searchRow,actions) {
       page.classList.add('nc-desktop-page');page.style.width='100%';
       const main=element(page,'main','nc-desktop-main');main.append(header,quickBar,this.selectionBar,content);
       header.querySelector('.nc-directory-title')?.remove();header.querySelector('.nc-home-heading')?.remove();
-      const title=element(header,'div','nc-desktop-title');element(title,'h1','',this.pageTitle());element(title,'p','',this.folderPath?this.folderPath:this.navigationView==='filtered'?'按已保存的条件查看笔记':this.navigationView?'浏览与整理你的资料':'浏览文件、收藏与已保存的筛选文件夹');header.prepend(title);if(this.folderPath)title.querySelector('p').remove();
-      const categories=element(header,'nav','nc-desktop-categories');categories.setAttribute('aria-label','文件分类');
-      for(const [view,label]of [['home','首页'],['notes','所有文件'],['favorites','收藏'],['md','MD'],['pdf','PDF'],['canvas','Canvas']]){const b=button(categories,label,null,()=>view==='home'?this.goTo(''):this.plugin.workbench.openView(view,this.navigationLeaf),'nc-desktop-category');b.setAttribute('aria-current',view==='home'?!this.folderPath&&!this.navigationView?'page':'false':this.navigationView===view?'page':'false');}
-      button(categories,'导航设置','settings',()=>this.plugin.openPluginSettings(),'nc-desktop-preferences');
+      const title=element(header,'div','nc-desktop-title');element(title,'h1','',this.pageTitle());element(title,'p','',this.folderPath?this.folderPath:this.navigationView==='filtered'?tr("按已保存的条件查看笔记"):this.navigationView?tr("浏览与整理你的资料"):tr("浏览文件、收藏与已保存的筛选文件夹"));header.prepend(title);if(this.folderPath)title.querySelector('p').remove();
+      const categories=element(header,'nav','nc-desktop-categories');categories.setAttribute('aria-label',tr("文件分类"));
+      for(const [view,label]of [['home',tr("首页")],['notes',tr("所有文件")],['favorites',tr("收藏")],['md','MD'],['pdf','PDF'],['canvas','Canvas']]){const b=button(categories,label,null,()=>view==='home'?this.goTo(''):this.plugin.workbench.openView(view,this.navigationLeaf),'nc-desktop-category');b.setAttribute('aria-current',view==='home'?!this.folderPath&&!this.navigationView?'page':'false':this.navigationView===view?'page':'false');}
+      button(categories,tr("导航设置"),'settings',()=>this.plugin.openPluginSettings(),'nc-desktop-preferences');
       const top=header.querySelector('.nc-topbar');header.insertBefore(categories,top);const crumbs=top.querySelector('.nc-breadcrumbs');if(crumbs)header.insertBefore(crumbs,title);
       top.classList.remove('nc-browser-pathbar');top.replaceChildren(searchRow,actions);
       this.searchOpen=true;searchRow.hidden=false;searchRow.querySelector('button')?.remove();
-      const input=searchRow.querySelector('input');input.placeholder=this.folderPath?'搜索当前文件夹':this.navigationView==='filtered'?'搜索筛选结果':'搜索全部文件';input.setAttribute('aria-label',input.placeholder);setIcon(element(searchRow,'span','nc-desktop-search-icon'),'search');
+      const input=searchRow.querySelector('input');input.placeholder=this.folderPath?tr("搜索当前文件夹"):this.navigationView==='filtered'?tr("搜索筛选结果"):tr("搜索全部文件");input.setAttribute('aria-label',input.placeholder);setIcon(element(searchRow,'span','nc-desktop-search-icon'),'search');
       actions.querySelector('.nc-search-toggle')?.remove();actions.querySelector('.nc-display-button')?.remove();
-      const layouts=element(actions,'div','nc-desktop-views');layouts.setAttribute('role','group');layouts.setAttribute('aria-label','显示方式');actions.prepend(layouts);
+      const layouts=element(actions,'div','nc-desktop-views');layouts.setAttribute('role','group');layouts.setAttribute('aria-label',tr("显示方式"));actions.prepend(layouts);
       for(const [id,label,icon]of VIEW_LAYOUTS){const b=button(layouts,label,icon,()=>this.plugin.setFolderLayout(id),'nc-desktop-view');b.querySelector('.nc-button-label').remove();b.setAttribute('aria-pressed',String(this.plugin.settings.folderLayout===id));b.title=label;}
-      button(actions,'显示设置','sliders-horizontal',event=>this.plugin.showDisplayMenu(event.currentTarget),'nc-desktop-display-settings');
-      const sort=actions.querySelector('.nc-sort-button');sort.hidden=false;element(sort,'span','nc-button-label','排序');
+      button(actions,tr("显示设置"),'sliders-horizontal',event=>this.plugin.showDisplayMenu(event.currentTarget),'nc-desktop-display-settings');
+      const sort=actions.querySelector('.nc-sort-button');sort.hidden=false;element(sort,'span','nc-button-label',tr("排序"));
       const home=!this.folderPath&&!this.navigationView;
-      if(!home)button(actions,'新建文件夹','folder-plus',()=>this.plugin.showCreation('folder',this.folderPath,this.navigationLeaf),'nc-desktop-new-folder');
-      else button(actions,'新建日记','calendar-days',()=>this.plugin.showCreation('diary',null,this.navigationLeaf),'nc-desktop-new-folder');
-      button(actions,home?'新建速记':'新建笔记','plus',()=>this.plugin.showCreation(home?'quick':'folder-note',home?null:this.folderPath,this.navigationLeaf),'nc-desktop-create');
-      if(this.navigationView==='filtered'&&this.filterPage)button(actions,'编辑筛选','ellipsis',()=>this.plugin.savedFilters.open(this,this.filterPage),'nc-desktop-edit-filter');
+      if(!home)button(actions,tr("新建文件夹"),'folder-plus',()=>this.plugin.showCreation('folder',this.folderPath,this.navigationLeaf),'nc-desktop-new-folder');
+      else button(actions,tr("新建日记"),'calendar-days',()=>this.plugin.showCreation('diary',null,this.navigationLeaf),'nc-desktop-new-folder');
+      button(actions,home?tr("新建速记"):tr("新建笔记"),'plus',()=>this.plugin.showCreation(home?'quick':'folder-note',home?null:this.folderPath,this.navigationLeaf),'nc-desktop-create');
+      if(this.navigationView==='filtered'&&this.filterPage)button(actions,tr("编辑筛选"),'ellipsis',()=>this.plugin.savedFilters.open(this,this.filterPage),'nc-desktop-edit-filter');
     }
     async renderDesktopHome(content,scan,node,query) {
       // Use the same entries, saved pages and actions as the phone homepage.
@@ -1076,12 +1079,12 @@ function enhance(BasePlugin, core) {
       // navbar rectangle is the anchor, including its floating translation.
       const home=!this.folderPath&&!this.navigationView;
       const menu=element(doc.body,"div","nc-creation-menu");menu.hidden=true;
-      menu.setAttribute("role","group");menu.setAttribute("aria-label","新建快捷操作");menu.id=`nc-create-${Math.random().toString(36).slice(2)}`;
-      const backdrop=button(doc.body,"收起新建菜单",null,()=>setOpen(false),"nc-creation-menu-backdrop");backdrop.hidden=true;
-      const create=button(doc.body,"新建","plus",()=>setOpen(menu.hidden),"nc-note-fab");
-      create.querySelector(".nc-button-label").remove();create.title="新建";create.setAttribute("aria-expanded","false");create.setAttribute("aria-controls",menu.id);
-      const setOpen=open=>{menu.hidden=!open;backdrop.hidden=!open;create.classList.toggle("nc-fab-expanded",open);create.setAttribute("aria-expanded",String(open));create.setAttribute("aria-label",open?"收起新建菜单":"新建");create.title=open?"收起新建菜单":"新建";if(open)track();};
-      const choices=home?[["diary","新建日记","calendar-days"],["quick","新建速记","notebook-pen"]]:[["folder","新建文件夹","folder-plus"],["folder-note","新建笔记","file-plus"]];
+      menu.setAttribute("role","group");menu.setAttribute("aria-label",tr("新建快捷操作"));menu.id=`nc-create-${Math.random().toString(36).slice(2)}`;
+      const backdrop=button(doc.body,tr("收起新建菜单"),null,()=>setOpen(false),"nc-creation-menu-backdrop");backdrop.hidden=true;
+      const create=button(doc.body,tr("新建"),"plus",()=>setOpen(menu.hidden),"nc-note-fab");
+      create.querySelector(".nc-button-label").remove();create.title=tr("新建");create.setAttribute("aria-expanded","false");create.setAttribute("aria-controls",menu.id);
+      const setOpen=open=>{menu.hidden=!open;backdrop.hidden=!open;create.classList.toggle("nc-fab-expanded",open);create.setAttribute("aria-expanded",String(open));create.setAttribute("aria-label",open?tr("收起新建菜单"):tr("新建"));create.title=open?tr("收起新建菜单"):tr("新建");if(open)track();};
+      const choices=home?[["diary",tr("新建日记"),"calendar-days"],["quick",tr("新建速记"),"notebook-pen"]]:[["folder",tr("新建文件夹"),"folder-plus"],["folder-note",tr("新建笔记"),"file-plus"]];
       for(const [kind,label,icon] of choices)button(menu,label,icon,()=>{setOpen(false);this.plugin.showCreation(kind,home?null:this.folderPath,leaf);},"nc-creation-menu-item");
       const escape=event=>{if(event.key==="Escape"&&!menu.hidden){event.preventDefault();setOpen(false);create.focus({preventScroll:true});}};
       doc.addEventListener("keydown",escape);
@@ -1350,20 +1353,20 @@ function enhance(BasePlugin, core) {
       this.breadcrumbObserver?.disconnect();
       const parts = this.folderPath.split("/").filter(Boolean);
       if (this.navigationView && !parts.length) {
-        const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", "分类导航");
-        button(crumbs, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
+        const crumbs = element(page, "nav", "nc-breadcrumbs"); crumbs.setAttribute("aria-label", tr("分类导航"));
+        button(crumbs, tr("首页"), "chevron-left", () => this.goTo(""), "nc-breadcrumb"); element(crumbs, "span", "nc-breadcrumb-divider", "/");
         element(crumbs, "span", "nc-view-title", this.pageTitle());
         return;
       }
       if (!parts.length) return;
       const breadcrumbs = element(page, "nav", "nc-breadcrumbs");
-      breadcrumbs.setAttribute("aria-label", "文件夹路径");
-      const home = button(breadcrumbs, "返回首页", null, () => this.goTo(""), "nc-breadcrumb");
-      home.querySelector(".nc-button-label").textContent = "首页";
+      breadcrumbs.setAttribute("aria-label", tr("文件夹路径"));
+      const home = button(breadcrumbs, tr("返回首页"), null, () => this.goTo(""), "nc-breadcrumb");
+      home.querySelector(".nc-button-label").textContent = tr("首页");
       const collapsedDivider = element(breadcrumbs, "span", "nc-breadcrumb-divider", "/");
       let hiddenCount = 0;
-      const collapsed = button(breadcrumbs, "展开上级目录", null, event => {
-        const menu = new CardsPopover(this.plugin, event.currentTarget, "上级目录");
+      const collapsed = button(breadcrumbs, tr("展开上级目录"), null, event => {
+        const menu = new CardsPopover(this.plugin, event.currentTarget, tr("上级目录"));
         parts.slice(0, hiddenCount).forEach((part, index) => {
           const item = menu.addItem(part, "folder", null, () => this.goTo(parts.slice(0, index + 1).join("/")));
           item.title = parts.slice(0, index + 1).join("/");
@@ -1416,7 +1419,7 @@ function enhance(BasePlugin, core) {
       catch (error) {
         if (version !== this.renderVersion) return;
         this.contentEl.empty();
-        element(this.contentEl, "p", "", `读取文件夹失败：${error.message}`);
+        element(this.contentEl, "p", "", tr("读取文件夹失败：{0}", [error.message]));
         return;
       }
       if (version !== this.renderVersion) return;
@@ -1461,22 +1464,22 @@ function enhance(BasePlugin, core) {
       const header = element(page, "div", "nc-floating-header");
       if(this.folderPath||this.navigationView)element(header,"h2","nc-directory-title",this.pageTitle());
       const top = element(header, "div", "nc-topbar");
-      top.setAttribute("role", "toolbar"); top.setAttribute("aria-label", "导航工具栏");
+      top.setAttribute("role", "toolbar"); top.setAttribute("aria-label", tr("导航工具栏"));
       const heading = element(top, "div", "nc-home-heading");
-      if (isWorkbench) element(heading,"h2","nc-compact-home-title","首页");
-      else button(heading, "首页", "chevron-left", () => this.goTo(""), "nc-breadcrumb nc-home-button");
+      if (isWorkbench) element(heading,"h2","nc-compact-home-title",tr("首页"));
+      else button(heading, tr("首页"), "chevron-left", () => this.goTo(""), "nc-breadcrumb nc-home-button");
       const actions = element(top, "div", "nc-top-actions");
-      const searchToggle = button(actions, "搜索", "search", () => toggleSearch(!this.searchOpen), "nc-icon-button nc-search-toggle");
+      const searchToggle = button(actions, tr("搜索"), "search", () => toggleSearch(!this.searchOpen), "nc-icon-button nc-search-toggle");
       const currentView = VIEW_LAYOUTS.find(([id]) => id === this.plugin.settings.folderLayout);
-      const display = button(actions, "显示方式", "layout-grid",
+      const display = button(actions, tr("显示方式"), "layout-grid",
         event => this.plugin.showDisplayMenu(event.currentTarget), "nc-icon-button nc-display-button");
       display.querySelector(".nc-button-label").remove();
       display.setAttribute("aria-haspopup", "dialog");
       const order = this.plugin.settings.sortBy === "name"
         ? (this.plugin.settings.sortDirection === "asc" ? "A → Z" : "Z → A")
-        : (this.plugin.settings.sortDirection === "desc" ? "新 → 旧" : "旧 → 新");
+        : (this.plugin.settings.sortDirection === "desc" ? tr("新 → 旧") : tr("旧 → 新"));
       display.title = currentView[1];
-      const settings = button(actions, "排序", "arrow-down-wide-narrow", event => this.plugin.showDisplayMenu(event.currentTarget,true), "nc-icon-button nc-sort-button");settings.querySelector(".nc-button-label").remove();settings.title=`${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
+      const settings = button(actions, tr("排序"), "arrow-down-wide-narrow", event => this.plugin.showDisplayMenu(event.currentTarget,true), "nc-icon-button nc-sort-button");settings.querySelector(".nc-button-label").remove();settings.title=`${SORT_LABELS[this.plugin.settings.sortBy]} · ${order}`;
       settings.setAttribute("aria-haspopup", "dialog");
       this.renderBreadcrumbs(page);
       const breadcrumbs = page.querySelector(":scope > .nc-breadcrumbs");
@@ -1485,21 +1488,21 @@ function enhance(BasePlugin, core) {
         top.replaceChildren(breadcrumbs, actions);
       }
       if (this.navigationView === "filtered" && this.filterPage) {
-        const context = element(header, "div", "nc-filter-context", "筛选：" + this.plugin.savedFilters.filter.summary(this.filterPage.filter));
-        context.setAttribute("aria-label", "当前筛选条件");
+        const context = element(header, "div", "nc-filter-context", tr("筛选：{0}", [this.plugin.savedFilters.filter.summary(this.filterPage.filter)]));
+        context.setAttribute("aria-label", tr("当前筛选条件"));
       }
       const searchRow = element(header, "div", "nc-search-row");
-      searchRow.setAttribute("role", "search"); searchRow.setAttribute("aria-label", "导航搜索");
+      searchRow.setAttribute("role", "search"); searchRow.setAttribute("aria-label", tr("导航搜索"));
       searchRow.hidden = !this.searchOpen;
       searchToggle.setAttribute("aria-expanded", String(this.searchOpen));
       const search = element(searchRow, "input", "nc-search");
       search.type = "search";
-      search.placeholder = "搜索";
+      search.placeholder = tr("搜索");
       search.setAttribute("aria-label", search.placeholder);
       search.value = this.query;
-      button(searchRow, "关闭搜索", "x", () => toggleSearch(false), "nc-icon-button");
+      button(searchRow, tr("关闭搜索"), "x", () => toggleSearch(false), "nc-icon-button");
       const quickBar = element(page, "div", "nc-quick-filters");
-      quickBar.setAttribute("role", "group"); quickBar.setAttribute("aria-label", "快捷筛选");
+      quickBar.setAttribute("role", "group"); quickBar.setAttribute("aria-label", tr("快捷筛选"));
       const quickButtons = QUICK_FILTERS.map(([value, label]) => {
         const choice = button(quickBar, label, null, () => chooseFilter(value), `nc-quick-filter${COLORS[value] ? " nc-quick-color" : ""}`);
         choice.dataset.filter = value;
@@ -1528,11 +1531,11 @@ function enhance(BasePlugin, core) {
         if(desktop&&!this.folderPath&&!this.navigationView)selected={...selected,directNotes:this.plugin.workbench.visible(scan).notes};
         this.plugin.lastFilterScan=scan;
         countLine.hidden=!desktop||dashboard;
-        countLine.textContent=`${selected.directNotes.length} 篇 · ${selected.childFolders.length} 个文件夹`;
+        countLine.textContent=tr("{0} 篇 · {1} 个文件夹", [selected.directNotes.length, selected.childFolders.length]);
         if(this.navigationView === "folders")selected={...node,childFolders:node.childFolders.filter(f=>f.absPath!=="_Mobile Navigator"),directNotes:[]};
-        if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error("筛选页面格式无效");selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
-        if(this.navigationView === "filtered")countLine.textContent=`${selected.directNotes.length} 篇`;
-        if(desktop)countLine.textContent=`${selected.directNotes.filter(f=>!query||this.noteTitle(f).toLocaleLowerCase().includes(query)).length} 项 · ${selected.childFolders.filter(f=>!query||f.name.toLocaleLowerCase().includes(query)).length} 文件夹`;
+        if(this.navigationView === "filtered"){if(!this.filterPage)throw new Error(tr("筛选页面格式无效"));selected={...node,childFolders:[],directNotes:this.plugin.savedFilters.matching(scan,this.filterPage.filter)};quickBar.hidden=true;}
+        if(this.navigationView === "filtered")countLine.textContent=tr("{0} 篇", [selected.directNotes.length]);
+        if(desktop)countLine.textContent=tr("{0} 项 · {1} 文件夹", [selected.directNotes.filter(f=>!query||this.noteTitle(f).toLocaleLowerCase().includes(query)).length, selected.childFolders.filter(f=>!query||f.name.toLocaleLowerCase().includes(query)).length]);
         if (this.plugin.settings.sortBy === "created") {
           await Promise.all(selected.childFolders.map(async folder => { folder.createdTime = await this.plugin.folderCreationTime(folder.absPath); }));
         }
@@ -1560,12 +1563,12 @@ function enhance(BasePlugin, core) {
           let browser = content;
           if (!desktop && this.plugin.settings.skin === "cabinet") {
             const split = element(content, "div", "nc-cabinet-browser");
-            const sidebar = element(split, "nav", "nc-cabinet-sidebar"); sidebar.setAttribute("aria-label", "目录快捷导航");
-            element(sidebar, "span", "nc-cabinet-caption", "目录");
-            button(sidebar, "首页", "home", () => this.goTo(""), "nc-cabinet-directory");
+            const sidebar = element(split, "nav", "nc-cabinet-sidebar"); sidebar.setAttribute("aria-label", tr("目录快捷导航"));
+            element(sidebar, "span", "nc-cabinet-caption", tr("目录"));
+            button(sidebar, tr("首页"), "home", () => this.goTo(""), "nc-cabinet-directory");
             if (this.folderPath) {
               const parent = this.folderPath.includes("/") ? this.folderPath.slice(0, this.folderPath.lastIndexOf("/")) : "";
-              button(sidebar, "上级目录", "corner-left-up", () => this.goTo(parent), "nc-cabinet-directory");
+              button(sidebar, tr("上级目录"), "corner-left-up", () => this.goTo(parent), "nc-cabinet-directory");
             }
             for (const folder of node.childFolders.slice(0, 30)) {
               const item = button(sidebar, folder.name, "folder", () => this.goTo(folder.absPath), "nc-cabinet-directory"); item.title = folder.absPath;
@@ -1596,9 +1599,9 @@ function enhance(BasePlugin, core) {
         }
         await refresh();
       };
-      search.addEventListener("input", () => { this.query = search.value; refresh().catch(error => new Notice(`搜索失败：${error.message}`)); });
+      search.addEventListener("input", () => { this.query = search.value; refresh().catch(error => new Notice(tr("搜索失败：{0}", [error.message]))); });
       search.addEventListener("keydown", event => {
-        if (event.key === "Escape") { event.preventDefault(); if(desktop){this.query=search.value="";refresh().catch(error=>new Notice(`搜索失败：${error.message}`));}else toggleSearch(false).catch(error => new Notice(`搜索失败：${error.message}`)); }
+        if (event.key === "Escape") { event.preventDefault(); if(desktop){this.query=search.value="";refresh().catch(error=>new Notice(tr("搜索失败：{0}", [error.message])));}else toggleSearch(false).catch(error => new Notice(tr("搜索失败：{0}", [error.message]))); }
       });
       // The fixed home owns its greeting and library summary as one section.
       // Keep its header inside that section on phones as well as wide panes.
@@ -1617,16 +1620,16 @@ function enhance(BasePlugin, core) {
     renderSelectionBar(page, before) {
       this.selectionBar = element(page, "div", "nc-selection-bar");
       page.insertBefore(this.selectionBar, before);
-      this.selectionBar.setAttribute("role", "toolbar"); this.selectionBar.setAttribute("aria-label", "批量操作");
+      this.selectionBar.setAttribute("role", "toolbar"); this.selectionBar.setAttribute("aria-label", tr("批量操作"));
       this.selectionCount = element(this.selectionBar, "span", "nc-selection-count");
       this.selectionCount.setAttribute("aria-live", "polite");
-      button(this.selectionBar, "全选", null, () => {
+      button(this.selectionBar, tr("全选"), null, () => {
         for (const item of this.selectableItems.values()) this.selectedItems.add(item);
         this.updateSelectionUI();
       });
-      this.moveSelection = button(this.selectionBar, "移动", null, () => this.openSelectionTransfer("move"));
-      this.copySelection = button(this.selectionBar, "复制", null, () => this.openSelectionTransfer("copy"));
-      button(this.selectionBar, "取消", null, () => this.endSelection());
+      this.moveSelection = button(this.selectionBar, tr("移动"), null, () => this.openSelectionTransfer("move"));
+      this.copySelection = button(this.selectionBar, tr("复制"), null, () => this.openSelectionTransfer("copy"));
+      button(this.selectionBar, tr("取消"), null, () => this.endSelection());
       this.updateSelectionUI();
     }
     startSelection(item) {
@@ -1654,7 +1657,7 @@ function enhance(BasePlugin, core) {
       for (const item of this.selectedItems) if (this.app.vault.getAbstractFileByPath(item.path) !== item) this.selectedItems.delete(item);
       if (this.selectionBar) {
         this.selectionBar.hidden = !this.selectionMode;
-        this.selectionCount.textContent = `已选 ${this.selectedItems.size} 项`;
+        this.selectionCount.textContent = tr("已选 {0} 项", [this.selectedItems.size]);
         this.copySelection.disabled = this.moveSelection.disabled = this.selectedItems.size === 0;
       }
       for (const card of this.contentEl.querySelectorAll(".nc-selectable")) {
@@ -1662,10 +1665,10 @@ function enhance(BasePlugin, core) {
         card.classList.toggle("nc-selection-active", this.selectionMode); card.classList.toggle("nc-selected", this.selectionMode && selected);
         if (this.selectionMode) {
           card.setAttribute("role", "checkbox"); card.setAttribute("aria-checked", String(selected));
-          card.setAttribute("aria-label", `选择${card.dataset.selectionLabel}`);
+          card.setAttribute("aria-label", tr("选择{0}", [card.dataset.selectionLabel]));
         } else {
           card.removeAttribute("role"); card.removeAttribute("aria-checked");
-          card.setAttribute("aria-label", `打开${card.dataset.selectionLabel}`);
+          card.setAttribute("aria-label", tr("打开{0}", [card.dataset.selectionLabel]));
         }
       }
     }
@@ -1719,7 +1722,7 @@ function enhance(BasePlugin, core) {
       if (parent.querySelector(".nc-note-preview")) parent.classList.add("nc-item-menu-preview");
       // Keep the control beside the card link so tapping never opens the item
       // or starts the card's long-press gesture.
-      const more = button(parent, `${label}操作`, "ellipsis-vertical", event => {
+      const more = button(parent, tr("{0}操作", [label]), "ellipsis-vertical", event => {
         event.preventDefault(); event.stopPropagation();
         openMenu(event, event.currentTarget);
       }, "nc-icon-button nc-item-more");
@@ -1825,7 +1828,7 @@ function enhance(BasePlugin, core) {
           const path = core.mocPathForNode(folder);
           card.setAttribute("href", path);
           card.dataset.href = path;
-          card.setAttribute("aria-label", `打开文件夹：${folder.name}`);
+          card.setAttribute("aria-label", tr("打开文件夹：{0}", [folder.name]));
           const icon = element(card, "span", "nc-folder-icon");
           folderGlyph(icon, this.plugin.settings.folderIconStyle);
           const info = element(card, "span", "nc-folder-info");
@@ -1833,17 +1836,17 @@ function enhance(BasePlugin, core) {
           colorDot(title, this.plugin.itemColor(folder.absPath));
           element(title, "span", "", folder.name);
           if (this.plugin.settings.colorFilter) element(info, "span", "nc-item-path", folder.absPath);
-          element(info, "span", "nc-folder-meta", `${folder.fileStats.fileCount} 项${folder.fileStats.latestModified ? " · " + monthDay(folder.fileStats.latestModified) : ""}`);
+          element(info, "span", "nc-folder-meta", tr("{0} 项{1}", [folder.fileStats.fileCount, folder.fileStats.latestModified ? " · " + monthDay(folder.fileStats.latestModified) : ""]));
           const folderItem = this.app.vault.getAbstractFileByPath(folder.absPath);
-          this.bindSelectable(card, folderItem, `文件夹：${folder.name}`);
+          this.bindSelectable(card, folderItem, tr("文件夹：{0}", [folder.name]));
           const openMenu = (event, anchor) => this.plugin.showFileMenu(this.app.vault.getAbstractFileByPath(path), event, anchor, true, folder.absPath, this);
           this.bindItemMenu(card, openMenu);
-          this.addItemMenuButton(shell, `文件夹：${folder.name}`, openMenu);
+          this.addItemMenuButton(shell, tr("文件夹：{0}", [folder.name]), openMenu);
           card.addEventListener("click", event => {
             event.preventDefault();
             event.stopPropagation();
             if (this.selectionMode) { this.toggleSelection(folderItem); return; }
-            this.goTo(folder.absPath).catch(error => new Notice(`打开导航失败：${error.message}`));
+            this.goTo(folder.absPath).catch(error => new Notice(tr("打开导航失败：{0}", [error.message])));
           });
         });
       }
@@ -1855,12 +1858,12 @@ function enhance(BasePlugin, core) {
           cardColor(card, this.plugin.itemColor(file.path));
           card.setAttribute("href", file.path);
           card.dataset.href = file.path;
-          if (cardView) card.setAttribute("aria-label", `打开笔记：${this.noteTitle(file)}`);
+          if (cardView) card.setAttribute("aria-label", tr("打开笔记：{0}", [this.noteTitle(file)]));
           if (presentation) setIcon(element(card, "span", "nc-wb-note-icon"), presentation === "workbench-pinned" ? "pin" : "file-text");
           if (iconView && file.extension === "md") {
             const preview = element(card, "span", "nc-note-preview");
             preview.setAttribute("aria-hidden", "true");
-            element(preview, "span", "nc-preview-text", this.plugin.notePreviews.get(file.path)?.text || "暂无正文");
+            element(preview, "span", "nc-preview-text", this.plugin.notePreviews.get(file.path)?.text || tr("暂无正文"));
           } else if (iconView) setIcon(element(card, "span", "nc-note-icon"), "file");
           if (cardView) {
             const target = this.plugin.notePreviews.get(file.path)?.images?.[0];
@@ -1884,7 +1887,7 @@ function enhance(BasePlugin, core) {
           colorDot(title, this.plugin.itemColor(file.path));
           element(title, "span", "", this.noteTitle(file));
           if (!iconView && presentation !== "workbench-pinned") {
-            const summary = element(text, "span", cardView ? "nc-card-summary" : "nc-list-summary", file.extension === "md" ? (cardView ? cardBodyPreview(this.plugin.notePreviews.get(file.path)?.cardText, this.noteTitle(file)) : this.plugin.notePreviews.get(file.path)?.text) || "暂无正文" : `${file.extension.toUpperCase()} 文件`);
+            const summary = element(text, "span", cardView ? "nc-card-summary" : "nc-list-summary", file.extension === "md" ? (cardView ? cardBodyPreview(this.plugin.notePreviews.get(file.path)?.cardText, this.noteTitle(file)) : this.plugin.notePreviews.get(file.path)?.text) || tr("暂无正文") : tr("{0} 文件", [file.extension.toUpperCase()]));
             if (cardView && this.plugin.settings.skin === "gallery" && !card.querySelector(".nc-card-cover")) {
               summary.classList.add("nc-gallery-text-cover"); text.insertBefore(summary, title);
             }
@@ -1892,7 +1895,7 @@ function enhance(BasePlugin, core) {
           if (this.plugin.settings.colorFilter || cardView || file.extension === "pdf") element(text, "span", "nc-item-path", file.path);
           if (presentation === "workbench-recent" && file.stat?.mtime) {
             const meta = element(text, "span", "nc-note-meta"), date = new Date(file.stat.mtime), pad = n => String(n).padStart(2, "0");
-            element(meta, "span", "nc-wb-desktop-date", `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`);
+            element(meta, "span", "nc-wb-desktop-date", tr("{0}年{1}月{2}日 {3}:{4}", [date.getFullYear(), date.getMonth() + 1, date.getDate(), pad(date.getHours()), pad(date.getMinutes())]));
             element(meta, "span", "nc-wb-mobile-date", monthDay(file.stat.mtime));
           } else if (presentation !== "workbench-pinned" && file.extension !== "pdf") element(text, "span", "nc-note-meta", `${iconView ? file.extension.toUpperCase() : ""}${file.stat?.mtime ? (iconView ? " · " : "") + monthDay(file.stat.mtime) : ""}`);
           if (!iconView && !cardView && presentation !== "workbench-pinned" && file.extension === "md") {
@@ -1921,16 +1924,16 @@ function enhance(BasePlugin, core) {
             card.querySelector(".nc-note-icon")?.remove();row.classList.remove("nc-card-no-image");this.bindFilePreview(card,file,iconView,cardView);
           }
           if (iconView) setIcon(element(card, "span", "nc-note-arrow"), "chevron-right");
-          this.bindSelectable(card, file, `文件：${file.name}`);
+          this.bindSelectable(card, file, tr("文件：{0}", [file.name]));
           const openMenu = (event, anchor) => this.plugin.showFileMenu(file, event, anchor, false, file.path, this);
           this.bindItemMenu(card, openMenu);
-          this.addItemMenuButton(row, `文件：${file.name}`, openMenu);
+          this.addItemMenuButton(row, tr("文件：{0}", [file.name]), openMenu);
           card.addEventListener("click", event => {
             event.preventDefault();
             event.stopPropagation();
             if (this.selectionMode) { this.toggleSelection(file); return; }
             this.captureNavigationPosition(file.path);
-            this.plugin.openOrdinaryFile(file, null, false, this.plugin.leafForElement(this.contentEl)).catch(error => new Notice(`打开文件失败：${error.message}`));
+            this.plugin.openOrdinaryFile(file, null, false, this.plugin.leafForElement(this.contentEl)).catch(error => new Notice(tr("打开文件失败：{0}", [error.message])));
           });
         });
       }
@@ -1938,7 +1941,7 @@ function enhance(BasePlugin, core) {
       if (!folders.length && !notes.length) {
         const empty = element(parent, "div", "nc-empty");
         setIcon(element(empty, "span", "nc-empty-icon"), query ? "search" : "folder-open");
-        element(empty, "p", "", query ? "没有匹配的文件夹或笔记" : this.quickFilter === "recent" ? "最近一个月没有修改的文件" : this.quickFilter !== "all" ? "没有符合筛选条件的内容" : "这个目录还没有笔记");
+        element(empty, "p", "", query ? tr("没有匹配的文件夹或笔记") : this.quickFilter === "recent" ? tr("最近一个月没有修改的文件") : this.quickFilter !== "all" ? tr("没有符合筛选条件的内容") : tr("这个目录还没有笔记"));
       }
     }
     noteTitle(file) {
@@ -1986,11 +1989,10 @@ function enhance(BasePlugin, core) {
       this.markdownRecoveryAgain = false;
       this.navigatorChecks = new Map();
       this.startupHomepagePending = false;
-      this.nameCollator = new Intl.Collator("zh-CN-u-co-pinyin", { numeric: true, sensitivity: "base" });
+      this.nameCollator = new Intl.Collator(language() === "zh" ? "zh-CN-u-co-pinyin" : language(), { numeric: true, sensitivity: "base" });
     }
-    getLanguage() { return "zh"; }
     t(key, vars = {}) {
-      if (key === "ribbonOpenHome" && this.settings.cardNavigation) return "打开Mobile Navigator";
+      if (key === "ribbonOpenHome" && this.settings.cardNavigation) return tr("打开Mobile Navigator");
       return super.t(key, vars);
     }
     addSettingTab(tab) {
@@ -2055,12 +2057,12 @@ function enhance(BasePlugin, core) {
       return [...types];
     }
     renderFileTypeSettings(parent) {
-      const setting = new Setting(parent).setName("显示的文件类型").setDesc("勾选并点亮的类型会显示，未选中的类型隐藏。默认仅显示 Markdown、Canvas 和 PDF。");
+      const setting = new Setting(parent).setName(tr("显示的文件类型")).setDesc(tr("勾选并点亮的类型会显示，未选中的类型隐藏。默认仅显示 Markdown、Canvas 和 PDF。"));
       setting.settingEl.classList.add("nc-file-type-setting");
       setting.settingEl.dataset.ncSetting = "visibleExtensions";
       setting.controlEl.hidden = true;
       const choices = element(setting.settingEl, "div", "nc-file-types");
-      choices.setAttribute("role", "group"); choices.setAttribute("aria-label", "显示的文件类型");
+      choices.setAttribute("role", "group"); choices.setAttribute("aria-label", tr("显示的文件类型"));
       const controls = new Map();
       const sync = () => {
         for (const [extension, { input, label }] of controls) {
@@ -2077,12 +2079,12 @@ function enhance(BasePlugin, core) {
           const selected = new Set(this.settings.visibleExtensions);
           if (input.checked) selected.add(extension); else selected.delete(extension);
           const save = this.setVisibleExtensions([...selected]); sync();
-          save.catch(error => new Notice(`保存文件类型失败：${error.message}`));
+          save.catch(error => new Notice(tr("保存文件类型失败：{0}", [error.message])));
         });
       }
       const actions = element(setting.settingEl, "div", "nc-file-type-actions");
-      button(actions, "全选", null, () => { const save = this.setVisibleExtensions([...controls.keys()]); sync(); return save; }, "nc-file-type-action");
-      button(actions, "全不选", null, () => { const save = this.setVisibleExtensions([]); sync(); return save; }, "nc-file-type-action");
+      button(actions, tr("全选"), null, () => { const save = this.setVisibleExtensions([...controls.keys()]); sync(); return save; }, "nc-file-type-action");
+      button(actions, tr("全不选"), null, () => { const save = this.setVisibleExtensions([]); sync(); return save; }, "nc-file-type-action");
       sync();
     }
     async setVisibleExtensions(extensions) {
@@ -2120,16 +2122,16 @@ function enhance(BasePlugin, core) {
       document.head.appendChild(this.colorStyleEl);
       this.register(() => this.colorStyleEl?.remove());
       this.updateColorStyles();
-      this.addCommand({ id: "open-cards", name: "打开Mobile Navigator", callback: () => this.openCards() });
-      this.addCommand({ id: "open-today-diary", name: "打开今日日记", callback: () => this.showCreation("diary") });
-      this.addCommand({ id: "quick-note", name: "速记", callback: () => this.showCreation("quick") });
-      this.addCommand({ id: "restore-file-explorer", name: "恢复文件目录侧栏", callback: () => this.restoreFileExplorer() });
-      this.addCommand({ id: "delete-all-pages", name: "删除全部导航页（移至回收站）", callback: () => this.deleteAllNavigatorPages() });
+      this.addCommand({ id: "open-cards", name: tr("打开Mobile Navigator"), callback: () => this.openCards() });
+      this.addCommand({ id: "open-today-diary", name: tr("打开今日日记"), callback: () => this.showCreation("diary") });
+      this.addCommand({ id: "quick-note", name: tr("速记"), callback: () => this.showCreation("quick") });
+      this.addCommand({ id: "restore-file-explorer", name: tr("恢复文件目录侧栏"), callback: () => this.restoreFileExplorer() });
+      this.addCommand({ id: "delete-all-pages", name: tr("删除全部导航页（移至回收站）"), callback: () => this.deleteAllNavigatorPages() });
       this.registerEvent(this.app.workspace.on("file-menu", (menu, file) => {
         const folder = file instanceof TFolder;
         if ((folder && file.isRoot()) || (!folder && (!(file instanceof TFile) || core.isManagedNavigatorFile(file, this.app.metadataCache, this.managedPaths)))) return;
         const pinned = this.settings[folder ? "workbenchFolders" : "workbenchPinned"].includes(file.path);
-        menu.addItem(item => item.setTitle(pinned ? folder ? "取消置顶该目录" : "取消置顶笔记" : folder ? "置顶该目录" : "置顶笔记").setIcon(pinned ? "pin-off" : "pin").onClick(() => this.workbench.togglePin(file).catch(error => new Notice(error.message))));
+        menu.addItem(item => item.setTitle(pinned ? folder ? tr("取消置顶该目录") : tr("取消置顶笔记") : folder ? tr("置顶该目录") : tr("置顶笔记")).setIcon(pinned ? "pin-off" : "pin").onClick(() => this.workbench.togglePin(file).catch(error => new Notice(error.message))));
       }));
       this.registerEvent(this.app.vault.on("create", file => { this.workbench.calendar.record(file); if (!this.writer.isWriting(file.path)) this.scheduleViewRefresh(); }));
       this.registerEvent(this.app.vault.on("modify", file => {
@@ -2148,7 +2150,7 @@ function enhance(BasePlugin, core) {
       this.filePreviewService?.clear();
         if (file instanceof TFolder && (this.settings.homePath === oldPath || this.settings.homePath.startsWith(oldPath + "/"))) {
           this.settings.homePath = file.path + this.settings.homePath.slice(oldPath.length);
-          this.saveSettings().catch(error => new Notice(`主页路径保存失败：${error.message}`));
+          this.saveSettings().catch(error => new Notice(tr("主页路径保存失败：{0}", [error.message])));
         }
         for (const block of this.cardBlocks) {
           if (block.sourcePath === oldPath || block.sourcePath.startsWith(oldPath + "/")) block.sourcePath = file.path + block.sourcePath.slice(oldPath.length);
@@ -2201,7 +2203,7 @@ function enhance(BasePlugin, core) {
           this.managedPaths.add(ctx.sourcePath);
         }
         const lines = info.text.split("\n");
-        const start = lines.findIndex(line => /^## (自动导航|Auto Navigator)\s*$/.test(line));
+        const start = lines.findIndex(line => navigatorHeadings.has(line.trimEnd()));
         if (start < 0) return;
         // Postprocessing can run before the async code processor adds its DOM
         // marker. Identify that section from the source too, so it is never
@@ -2215,10 +2217,12 @@ function enhance(BasePlugin, core) {
           return;
         }
         if (this.settings.cardNavigation) {
-          const intro = lines.slice(0, start).join("\n");
-          const defaultIntro = /## 说明\s*\n\s*可以在这里写目录说明、项目背景、常用链接。插件不会修改本节内容。\s*\n---\s*$/.test(intro);
-          const descriptionStart = lines.findIndex(line => line === "## 说明");
-          if (defaultIntro && info.lineStart >= descriptionStart && info.lineStart < start) {
+          const intro = lines.slice(0, start).map(line => line.trim()).filter(Boolean);
+          const defaultIntro = core.defaultNavigatorIntros.find(({ heading, description }) =>
+            intro.at(-3) === heading && intro.at(-2) === description && intro.at(-1) === "---"
+          );
+          const descriptionStart = defaultIntro ? lines.findIndex(line => line.trim() === defaultIntro.heading) : -1;
+          if (descriptionStart >= 0 && info.lineStart >= descriptionStart && info.lineStart < start) {
             el.classList.add("nc-fallback-navigation");
           } else if (info.lineStart === start - 2 && lines[info.lineStart] === "---") {
             el.classList.add("nc-fallback-navigation");
@@ -2244,7 +2248,7 @@ function enhance(BasePlugin, core) {
           const action = this.managedPaths.has(file.path)
             ? this.openNavigatorNote(file.path, this.leafForElement(el))
             : this.openOrdinaryFile(file, null, false, this.leafForElement(el));
-          action.catch(error => new Notice(`打开失败：${error.message}`));
+          action.catch(error => new Notice(tr("打开失败：{0}", [error.message])));
         }, true);
       });
       this.workbench.calendar.seed(this.app.vault.getFiles());
@@ -2253,7 +2257,7 @@ function enhance(BasePlugin, core) {
         this.workbench.widgets.watchReading(this.app.workspace.activeLeaf);
         if (file instanceof TFile && !core.isManagedNavigatorFile(file, this.app.metadataCache, this.managedPaths) && this.settings.lastOpenedNote !== file.path) {
           this.settings.lastOpenedNote = file.path;
-          this.saveSettings().catch(error => console.error("[navigator-cards] 保存阅读位置失败", error));
+          this.saveSettings().catch(error => console.error(tr("[navigator-cards] 保存阅读位置失败"), error));
         }
         this.updateDocumentStyles();
         this.scheduleMarkdownRecovery();
@@ -2291,7 +2295,7 @@ function enhance(BasePlugin, core) {
       let leaf = workspace.getLeavesOfType("file-explorer")[0];
       if (!leaf) {
         if (!this.app.internalPlugins?.plugins?.["file-explorer"]?.enabled) {
-          if (show) new Notice("请先在设置 → 核心插件中启用“文件列表”。");
+          if (show) new Notice(tr("请先在设置 → 核心插件中启用“文件列表”。"));
           return;
         }
         const previousLeaf = workspace.activeLeaf;
@@ -2376,10 +2380,10 @@ function enhance(BasePlugin, core) {
     async openCards(folderPath = "", newTab = false, originLeaf = null, ancestor = false) {
       const scan = await this.scanVaultWithManagedFallback();
       const node = core.findFolderByPath(scan.root, folderPath);
-      if (!node) { new Notice("文件夹已不存在。"); return; }
+      if (!node) { new Notice(tr("文件夹已不存在。")); return; }
       const path = folderPath ? core.mocPathForNode(node) : core.computeHomePath(this.settings);
       if (!(this.app.vault.getAbstractFileByPath(path) instanceof TFile)) {
-        if (!this.settings.initialized) { new Notice("请先在Mobile Navigator设置中点击“初始化导航页”。"); return; }
+        if (!this.settings.initialized) { new Notice(tr("请先在Mobile Navigator设置中点击“初始化导航页”。")); return; }
         await this.rebuildAll();
       }
       const leaf = newTab ? this.app.workspace.getLeaf("tab") : originLeaf || this.app.workspace.getLeaf(false);
@@ -2424,7 +2428,7 @@ function enhance(BasePlugin, core) {
       return leaf;
     }
     async openOrdinaryFile(file, mode = null, background = false, leaf = null, readingState = null) {
-      if (!(file instanceof TFile)) throw new Error("这个文件已不存在，请刷新首页。");
+      if (!(file instanceof TFile)) throw new Error(tr("这个文件已不存在，请刷新首页。"));
       if (background) return this.openFileInBackground(file, mode);
       leaf = leaf || this.app.workspace.getLeaf(false);
       this.watchNavigationHistory(leaf);
@@ -2433,12 +2437,12 @@ function enhance(BasePlugin, core) {
       await this.app.workspace.revealLeaf(leaf);
       if (!core.isManagedNavigatorFile(file, this.app.metadataCache, this.managedPaths) && this.settings.lastOpenedNote !== file.path) {
         this.settings.lastOpenedNote = file.path;
-        this.saveSettings().catch(error => console.error("[navigator-cards] 保存阅读位置失败", error));
+        this.saveSettings().catch(error => console.error(tr("[navigator-cards] 保存阅读位置失败"), error));
       }
       return leaf;
     }
     async openFileInBackground(file, mode = null) {
-      if (!(file instanceof TFile) || this.app.vault.getAbstractFileByPath(file.path) !== file) throw new Error("文件已不存在，请刷新导航。");
+      if (!(file instanceof TFile) || this.app.vault.getAbstractFileByPath(file.path) !== file) throw new Error(tr("文件已不存在，请刷新导航。"));
       const workspace = this.app.workspace;
       const previousLeaf = workspace.activeLeaf;
       const leaf = workspace.getLeaf("tab");
@@ -2458,20 +2462,20 @@ function enhance(BasePlugin, core) {
       }
     }
     showFileMenu(file, event, anchor = null, navigator = false, tagPath = file?.path, block = null) {
-      if (!(file instanceof TFile) && !(navigator && this.app.vault.getAbstractFileByPath(tagPath) instanceof TFolder)) { new Notice("文件或文件夹已不存在。"); return; }
-      const menu = new CardsPopover(this, anchor, "文件操作", event);
+      if (!(file instanceof TFile) && !(navigator && this.app.vault.getAbstractFileByPath(tagPath) instanceof TFolder)) { new Notice(tr("文件或文件夹已不存在。")); return; }
+      const menu = new CardsPopover(this, anchor, tr("文件操作"), event);
       const pinItem = navigator ? this.app.vault.getAbstractFileByPath(tagPath) : file;
       if ((pinItem instanceof TFolder && !pinItem.isRoot()) || (!navigator && pinItem instanceof TFile)) {
         const folder = pinItem instanceof TFolder, pinned = this.settings[folder ? "workbenchFolders" : "workbenchPinned"].includes(pinItem.path);
-        menu.addItem(pinned ? folder ? "取消置顶该目录" : "取消置顶笔记" : folder ? "置顶该目录" : "置顶笔记", pinned ? "pin-off" : "pin", null, () => this.workbench.togglePin(pinItem));
+        menu.addItem(pinned ? folder ? tr("取消置顶该目录") : tr("取消置顶笔记") : folder ? tr("置顶该目录") : tr("置顶笔记"), pinned ? "pin-off" : "pin", null, () => this.workbench.togglePin(pinItem));
         menu.separator();
       }
       if (block) {
-        menu.addItem("多选", "list-checks", null, () => block.startSelection(navigator ? this.app.vault.getAbstractFileByPath(tagPath) : file));
+        menu.addItem(tr("多选"), "list-checks", null, () => block.startSelection(navigator ? this.app.vault.getAbstractFileByPath(tagPath) : file));
         menu.separator();
       }
       if (this.settings.folderLayout === "vertical" && file instanceof TFile) {
-        menu.addItem("在新标签页后台打开", "copy-plus", null, () => this.openFileInBackground(file, navigator ? "preview" : null));
+        menu.addItem(tr("在新标签页后台打开"), "copy-plus", null, () => this.openFileInBackground(file, navigator ? "preview" : null));
         menu.separator();
       }
       menu.colors(this.itemColor(tagPath), false, color => this.setItemColor(tagPath, color));
@@ -2479,14 +2483,14 @@ function enhance(BasePlugin, core) {
         const folder = this.app.vault.getAbstractFileByPath(tagPath);
         if (folder instanceof TFolder && !folder.isRoot()) {
           menu.separator();
-          menu.addItem("重命名文件夹…", "pencil", null, () => new RenameFolderModal(this, folder).open());
-          menu.addItem("移动到…", "folder-input", null, () => new MoveItemModal(this, folder).open());
+          menu.addItem(tr("重命名文件夹…"), "pencil", null, () => new RenameFolderModal(this, folder).open());
+          menu.addItem(tr("移动到…"), "folder-input", null, () => new MoveItemModal(this, folder).open());
         }
       }
       if (!navigator) {
         menu.separator();
-        menu.addItem("移动到…", "folder-input", null, () => new MoveItemModal(this, file).open());
-        menu.addItem("删除…", "trash-2", null, () => new DeleteFileModal(this, file).open());
+        menu.addItem(tr("移动到…"), "folder-input", null, () => new MoveItemModal(this, file).open());
+        menu.addItem(tr("删除…"), "trash-2", null, () => new DeleteFileModal(this, file).open());
       }
       menu.show();
     }
@@ -2499,7 +2503,7 @@ function enhance(BasePlugin, core) {
       return "";
     }
     async setItemColor(path, color) {
-      if (!this.app.vault.getAbstractFileByPath(path)) throw new Error("文件或文件夹已不存在。");
+      if (!this.app.vault.getAbstractFileByPath(path)) throw new Error(tr("文件或文件夹已不存在。"));
       if (color && !Object.hasOwn(COLORS, color)) return;
       if (color) this.settings.itemColors = { ...this.settings.itemColors, [path]: color };
       else delete this.settings.itemColors[path];
@@ -2507,13 +2511,13 @@ function enhance(BasePlugin, core) {
     }
     migrateItemColors(oldPath, newPath) {
       this.workbench.migrate(oldPath, newPath);
-      this.savedFilters.migrate(oldPath,newPath).catch(error=>new Notice(`筛选范围更新失败：${error.message}`));
+      this.savedFilters.migrate(oldPath,newPath).catch(error=>new Notice(tr("筛选范围更新失败：{0}", [error.message])));
       const matches = Object.entries(this.settings.itemColors).filter(([path]) => path === oldPath || path.startsWith(oldPath + "/"));
       if (!matches.length) return;
       for (const [path] of matches) delete this.settings.itemColors[path];
       if (newPath !== null) for (const [path, color] of matches) this.settings.itemColors = { ...this.settings.itemColors, [newPath + path.slice(oldPath.length)]: color };
       this.updateColorStyles();
-      this.saveSettings().catch(error => new Notice(`颜色标记保存失败：${error.message}`));
+      this.saveSettings().catch(error => new Notice(tr("颜色标记保存失败：{0}", [error.message])));
     }
     updateColorStyles() {
       if (!this.colorStyleEl) return;
@@ -2548,7 +2552,7 @@ function enhance(BasePlugin, core) {
             try {
               const content = await this.app.vault.cachedRead(file);
               if (this.notePreviews.get(path) === entry) { entry.text = plainPreview(content); entry.cardText = plainPreview(content, 1400, true); entry.images = previewImages(content); }
-            } catch { if (this.notePreviews.get(path) === entry) entry.text = "无法读取预览"; }
+            } catch { if (this.notePreviews.get(path) === entry) entry.text = tr("无法读取预览"); }
           })();
           await entry.pending;
         }
@@ -2572,9 +2576,9 @@ function enhance(BasePlugin, core) {
       return [root, ...folders.sort((a, b) => this.nameCollator.compare(a.path, b.path))];
     }
     async withFileOperation(file, operation) {
-      if (!(file instanceof TFile) || this.app.vault.getAbstractFileByPath(file.path) !== file) throw new Error("文件已不存在，请刷新导航。");
-      if (core.isManagedNavigatorFile(file, this.app.metadataCache, this.managedPaths)) throw new Error("请在导航页维护设置中管理自动生成的导航页。");
-      if (this.fileOperations.has(file)) throw new Error("该文件正在处理，请稍后再试。");
+      if (!(file instanceof TFile) || this.app.vault.getAbstractFileByPath(file.path) !== file) throw new Error(tr("文件已不存在，请刷新导航。"));
+      if (core.isManagedNavigatorFile(file, this.app.metadataCache, this.managedPaths)) throw new Error(tr("请在导航页维护设置中管理自动生成的导航页。"));
+      if (this.fileOperations.has(file)) throw new Error(tr("该文件正在处理，请稍后再试。"));
       this.fileOperations.add(file);
       try { return await operation(); }
       finally { this.fileOperations.delete(file); }
@@ -2582,7 +2586,7 @@ function enhance(BasePlugin, core) {
     async refreshAfterFileChange(paths) {
       if (this.settings.initialized) {
         try { await this.rebuildByPaths(paths); }
-        catch (error) { new Notice(`文件操作已完成，但导航更新失败：${error.message}`); }
+        catch (error) { new Notice(tr("文件操作已完成，但导航更新失败：{0}", [error.message])); }
       }
       this.scheduleViewRefresh();
     }
@@ -2596,21 +2600,21 @@ function enhance(BasePlugin, core) {
             await this.app.fileManager.renameFile(existing,candidate);this.managedPaths.delete(path);this.managedPaths.add(candidate);return path;
           }
         }
-        throw new Error("导航页名称冲突过多，请先整理目标目录。");
+        throw new Error(tr("导航页名称冲突过多，请先整理目标目录。"));
       }
       return path;
     }
     async moveFile(file, targetPath) {
       return this.withFileOperation(file, async () => {
         const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
-        if (!(target instanceof TFolder)) throw new Error("目标文件夹已不存在。");
-        if (file.parent === target) throw new Error("文件已经在这个文件夹中。");
+        if (!(target instanceof TFolder)) throw new Error(tr("目标文件夹已不存在。"));
+        if (file.parent === target) throw new Error(tr("文件已经在这个文件夹中。"));
         const oldPath = file.path;
         const destination = await this.fileTransferDestination(file,target);
-        if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error("目标目录已有同名文件，无法移动。请先重命名或选择其他目录。");
+        if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(tr("目标目录已有同名文件，无法移动。请先重命名或选择其他目录。"));
         await this.app.fileManager.renameFile(file, destination);
         await this.refreshAfterFileChange([oldPath, destination]);
-        if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(`已移动，保留文件夹导航页，笔记命名为 ${file.name}`);
+        if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(tr("已移动，保留文件夹导航页，笔记命名为 {0}", [file.name]));
       });
     }
     async deleteFile(file) {
@@ -2635,30 +2639,30 @@ function enhance(BasePlugin, core) {
       }
     }
     async transferItems(items, targetPath, operation) {
-      if (!["copy", "move"].includes(operation)) throw new Error("不支持的批量操作。");
+      if (!["copy", "move"].includes(operation)) throw new Error(tr("不支持的批量操作。"));
       const affected = new Set(), completed = [];
       try {
         await this.runNavigationTask(async () => {
           const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
-          if (!(target instanceof TFolder)) throw new Error("目标文件夹已不存在。");
+          if (!(target instanceof TFolder)) throw new Error(tr("目标文件夹已不存在。"));
           const unique = [...new Set(items)];
-          if (!unique.length) throw new Error("请先选择文件或文件夹。");
+          if (!unique.length) throw new Error(tr("请先选择文件或文件夹。"));
           for (const item of unique) {
-            if (!(item instanceof TFile) && !(item instanceof TFolder) || item instanceof TFolder && item.isRoot() || this.app.vault.getAbstractFileByPath(item.path) !== item) throw new Error("选择的项目已不存在，请重新选择。");
-            if (item instanceof TFile && core.isManagedNavigatorFile(item, this.app.metadataCache, this.managedPaths)) throw new Error("不能单独复制或移动自动生成的导航页。");
+            if (!(item instanceof TFile) && !(item instanceof TFolder) || item instanceof TFolder && item.isRoot() || this.app.vault.getAbstractFileByPath(item.path) !== item) throw new Error(tr("选择的项目已不存在，请重新选择。"));
+            if (item instanceof TFile && core.isManagedNavigatorFile(item, this.app.metadataCache, this.managedPaths)) throw new Error(tr("不能单独复制或移动自动生成的导航页。"));
           }
           // A selected folder already includes its selected descendants.
           const roots = unique.filter(item => !unique.some(parent => parent instanceof TFolder && parent !== item && item.path.startsWith(parent.path + "/")));
           const destinations = new Set();
           const plan = [];
           for (const item of roots) {
-            if (this.fileOperations.has(item)) throw new Error(`“${item.name}”正在处理，请稍后再试。`);
-            if (item instanceof TFolder && (target === item || target.path.startsWith(item.path + "/"))) throw new Error("不能将文件夹复制或移入自身或它的子文件夹。");
-            if (item.parent === target) throw new Error(`“${item.name}”已经在目标目录中，请选择其他目录。`);
+            if (this.fileOperations.has(item)) throw new Error(tr("“{0}”正在处理，请稍后再试。", [item.name]));
+            if (item instanceof TFolder && (target === item || target.path.startsWith(item.path + "/"))) throw new Error(tr("不能将文件夹复制或移入自身或它的子文件夹。"));
+            if (item.parent === target) throw new Error(tr("“{0}”已经在目标目录中，请选择其他目录。", [item.name]));
             const destination = await this.fileTransferDestination(item,target,destinations);
-            if (destinations.has(destination)) throw new Error(`选择的项目中有同名的“${item.name}”，请分批操作。`);
+            if (destinations.has(destination)) throw new Error(tr("选择的项目中有同名的“{0}”，请分批操作。", [item.name]));
             destinations.add(destination);
-            if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(`目标目录已有“${item.name}”，请选择其他目录。`);
+            if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(tr("目标目录已有“{0}”，请选择其他目录。", [item.name]));
             plan.push({ item, oldPath: item.path, destination });
           }
           for (const { item } of plan) this.fileOperations.add(item);
@@ -2672,18 +2676,18 @@ function enhance(BasePlugin, core) {
                   if (path === oldPath || path.startsWith(oldPath + "/")) this.settings.itemColors[destination + path.slice(oldPath.length)] = color;
                 }
               } else await this.app.fileManager.renameFile(item, destination);
-              if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(`已${operation==="copy"?"复制":"移动"}为 ${destination.split("/").pop()}，保留文件夹导航页。`);
+              if(destination.split("/").pop()!==oldPath.split("/").pop())new Notice(tr("已{0}为 {1}，保留文件夹导航页。", [operation==="copy"?tr("复制"):tr("移动"), destination.split("/").pop()]));
               completed.push(item);
             }
           } catch (error) {
-            const failure = new Error(`已完成 ${completed.length}/${plan.length} 项：${error.message}。请检查目标目录后再处理剩余项目。`);
+            const failure = new Error(tr("已完成 {0}/{1} 项：{2}。请检查目标目录后再处理剩余项目。", [completed.length, plan.length, error.message]));
             failure.completedItems = completed; throw failure;
           } finally { for (const { item } of plan) this.fileOperations.delete(item); }
         });
       } finally {
         if (operation === "copy" && completed.length) {
           this.updateColorStyles();
-          await this.saveSettings().catch(error => new Notice(`复制已完成，但颜色标记保存失败：${error.message}`));
+          await this.saveSettings().catch(error => new Notice(tr("复制已完成，但颜色标记保存失败：{0}", [error.message])));
         }
         if (affected.size) {
           for (const folder of this.allVaultFolders()) if ([...affected].some(path => path && folder.path.startsWith(path + "/"))) affected.add(folder.path);
@@ -2693,15 +2697,15 @@ function enhance(BasePlugin, core) {
       return completed;
     }
     async moveFolder(folder, targetPath) {
-      if (!(folder instanceof TFolder) || folder.isRoot() || this.app.vault.getAbstractFileByPath(folder.path) !== folder) throw new Error("当前文件夹已不存在，或不能移动根目录。");
-      if (this.fileOperations.has(folder)) throw new Error("该文件夹正在处理，请稍后再试。");
+      if (!(folder instanceof TFolder) || folder.isRoot() || this.app.vault.getAbstractFileByPath(folder.path) !== folder) throw new Error(tr("当前文件夹已不存在，或不能移动根目录。"));
+      if (this.fileOperations.has(folder)) throw new Error(tr("该文件夹正在处理，请稍后再试。"));
       const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
-      if (!(target instanceof TFolder)) throw new Error("目标文件夹已不存在。");
-      if (target === folder || target.path.startsWith(folder.path + "/")) throw new Error("不能将文件夹移入自身或它的子文件夹。");
-      if (folder.parent === target) throw new Error("文件夹已经在这个位置。");
+      if (!(target instanceof TFolder)) throw new Error(tr("目标文件夹已不存在。"));
+      if (target === folder || target.path.startsWith(folder.path + "/")) throw new Error(tr("不能将文件夹移入自身或它的子文件夹。"));
+      if (folder.parent === target) throw new Error(tr("文件夹已经在这个位置。"));
       const oldPath = folder.path, oldParent = folder.parent.isRoot() ? "" : folder.parent.path;
       const destination = (target.isRoot() ? "" : target.path + "/") + folder.name;
-      if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error("目标目录已有同名文件或文件夹，请选择其他目录。");
+      if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(tr("目标目录已有同名文件或文件夹，请选择其他目录。"));
       this.fileOperations.add(folder);
       try {
         await this.app.fileManager.renameFile(folder, destination);
@@ -2718,20 +2722,20 @@ function enhance(BasePlugin, core) {
           if(oldPage.path===newPath)return;
           if(!this.app.vault.getAbstractFileByPath(newPath)&&!await this.app.vault.adapter?.exists?.(newPath)){const oldPath=oldPage.path;await this.app.fileManager.renameFile(oldPage,newPath);this.managedPaths.delete(oldPath);this.managedPaths.add(newPath);return;}
         }
-        throw new Error("导航页名称冲突过多。");
+        throw new Error(tr("导航页名称冲突过多。"));
       }
     }
     async renameFolder(folder, input) {
-      if (!(folder instanceof TFolder) || folder.isRoot() || this.app.vault.getAbstractFileByPath(folder.path) !== folder) throw new Error("当前文件夹已不存在，或不能重命名根目录。");
+      if (!(folder instanceof TFolder) || folder.isRoot() || this.app.vault.getAbstractFileByPath(folder.path) !== folder) throw new Error(tr("当前文件夹已不存在，或不能重命名根目录。"));
       const name = input.trim();
-      if (!name) throw new Error("请输入文件夹名称。");
-      if (name === "." || name === ".." || /[/\\:*?"<>|\u0000-\u001f]/.test(name) || name.endsWith(".")) throw new Error("名称不能包含 / \\ : * ? \" < > |，也不能是 . 或 .. 或以句点结尾。");
+      if (!name) throw new Error(tr("请输入文件夹名称。"));
+      if (name === "." || name === ".." || /[/\\:*?"<>|\u0000-\u001f]/.test(name) || name.endsWith(".")) throw new Error(tr("名称不能包含 / \\ : * ? \" < > |，也不能是 . 或 .. 或以句点结尾。"));
       if (name === folder.name) return;
-      if (this.fileOperations.has(folder)) throw new Error("该文件夹正在处理，请稍后再试。");
+      if (this.fileOperations.has(folder)) throw new Error(tr("该文件夹正在处理，请稍后再试。"));
       const oldPath = folder.path, oldName = folder.name;
       const parentPath = folder.parent.isRoot() ? "" : folder.parent.path;
       const destination = (parentPath ? parentPath + "/" : "") + name;
-      if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error("当前目录已存在同名文件或文件夹，请换一个名称。");
+      if (this.app.vault.getAbstractFileByPath(destination) || await this.app.vault.adapter?.exists?.(destination)) throw new Error(tr("当前目录已存在同名文件或文件夹，请换一个名称。"));
       this.fileOperations.add(folder);
       try {
         await this.app.fileManager.renameFile(folder, destination);
@@ -2742,21 +2746,21 @@ function enhance(BasePlugin, core) {
       } finally { this.fileOperations.delete(folder); }
     }
     showSettingsMenu(anchor, block) {
-      const menu = new CardsPopover(this, anchor, "导航设置");
-      menu.addItem("刷新", "refresh-cw", null, () => {
+      const menu = new CardsPopover(this, anchor, tr("导航设置"));
+      menu.addItem(tr("刷新"), "refresh-cw", null, () => {
         this.folderCreatedTimes.clear(); this.notePreviews.clear();
         return block.render();
       });
-      if(block.navigationView === "filtered")menu.addItem("编辑筛选","filter",null,()=>this.savedFilters.open(block,block.filterPage));
-      menu.addItem("新建文件夹","folder-plus",null,()=>this.showCreation("folder",block.folderPath,block.navigationLeaf));
-      menu.addItem(this.settings.initialized ? "更新导航页" : "生成导航页", "list-restart", null,
+      if(block.navigationView === "filtered")menu.addItem(tr("编辑筛选"),"filter",null,()=>this.savedFilters.open(block,block.filterPage));
+      menu.addItem(tr("新建文件夹"),"folder-plus",null,()=>this.showCreation("folder",block.folderPath,block.navigationLeaf));
+      menu.addItem(this.settings.initialized ? tr("更新导航页") : tr("生成导航页"), "list-restart", null,
         () => this.settings.initialized ? this.rebuildAll() : this.initializeVault());
       menu.separator();
-      menu.addItem("打开插件设置", "settings", null, () => this.openPluginSettings());
+      menu.addItem(tr("打开插件设置"), "settings", null, () => this.openPluginSettings());
       menu.show();
     }
     async openPluginSettings() {
-      const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent="Mobile Navigator 设置";modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label","Mobile Navigator 设置");
+      const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent=tr("Mobile Navigator 设置");modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",tr("Mobile Navigator 设置"));
       const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.open();
     }
     showDisplayMenu(anchor,sorting=false) { new DisplayOptionsModal(this,sorting).open(); }
@@ -2903,7 +2907,7 @@ function enhance(BasePlugin, core) {
       if (!Object.keys(properties).length) return body;
       const header = body.match(/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
       const existing = header ? parseYaml(header[1]) || {} : {};
-      if (typeof existing !== "object" || Array.isArray(existing)) throw new Error("模板的 YAML 属性格式无效，请修正模板后创建。");
+      if (typeof existing !== "object" || Array.isArray(existing)) throw new Error(tr("模板的 YAML 属性格式无效，请修正模板后创建。"));
       const merged = Object.assign(Object.create(null), existing, properties);
       if (properties.tags) {
         const oldTags = Array.isArray(existing.tags) ? existing.tags : typeof existing.tags === "string" ? existing.tags.split(/[\s,，]+/).filter(Boolean) : [];
@@ -2912,15 +2916,15 @@ function enhance(BasePlugin, core) {
       return `---\n${stringifyYaml(merged).trimEnd()}\n---\n${header ? body.slice(header[0].length) : body}`;
     }
     async createItem(kind, folderPath, input, properties = {}, leaf = null) {
-      if (!["folder", "note"].includes(kind)) throw new Error("无法创建这种类型。");
+      if (!["folder", "note"].includes(kind)) throw new Error(tr("无法创建这种类型。"));
       const parent = folderPath ? this.app.vault.getAbstractFileByPath(folderPath) : this.app.vault.getRoot();
-      if (!(parent instanceof TFolder)) throw new Error("当前文件夹已不存在，请先刷新导航。");
+      if (!(parent instanceof TFolder)) throw new Error(tr("当前文件夹已不存在，请先刷新导航。"));
       let name = input.trim();
       if (kind === "note") name = name.replace(/\.md$/i, "").trim();
-      if (!name) throw new Error("请输入名称。");
-      if (name === "." || name === ".." || /[/\\:*?"<>|\u0000-\u001f]/.test(name) || name.endsWith(".")) throw new Error("名称不能包含 / \\ : * ? \" < > |，也不能是 . 或 .. 或以句点结尾。");
+      if (!name) throw new Error(tr("请输入名称。"));
+      if (name === "." || name === ".." || /[/\\:*?"<>|\u0000-\u001f]/.test(name) || name.endsWith(".")) throw new Error(tr("名称不能包含 / \\ : * ? \" < > |，也不能是 . 或 .. 或以句点结尾。"));
       const path = (folderPath ? `${folderPath}/` : "") + name + (kind === "note" ? ".md" : "");
-      if (this.app.vault.getAbstractFileByPath(path)) throw new Error("当前目录已存在同名文件或文件夹，请换一个名称。");
+      if (this.app.vault.getAbstractFileByPath(path)) throw new Error(tr("当前目录已存在同名文件或文件夹，请换一个名称。"));
       let created;
       if (kind === "folder") {
         created = await this.app.vault.createFolder(path);
@@ -2932,7 +2936,7 @@ function enhance(BasePlugin, core) {
       }
       if (this.settings.initialized) {
         try { await this.rebuildByPaths([path, folderPath]); }
-        catch (error) { new Notice(`已创建，但导航更新失败：${error.message}`); }
+        catch (error) { new Notice(tr("已创建，但导航更新失败：{0}", [error.message])); }
       }
       this.scheduleViewRefresh();
       if (kind === "note") await this.openOrdinaryFile(created, "source", false, leaf);
@@ -3113,7 +3117,7 @@ function enhance(BasePlugin, core) {
       });
       this.workQueue = run.catch(error => {
         console.error("[navigator-cards]", error);
-        new Notice(`导航更新失败：${error.message}`);
+        new Notice(tr("导航更新失败：{0}", [error.message]));
       });
       return run;
     }
@@ -3165,7 +3169,7 @@ function enhance(BasePlugin, core) {
       for (const file of this.app.vault.getMarkdownFiles()) {
         if (core.isManagedNavigatorPageContent(await this.app.vault.cachedRead(file))) files.push(file);
       }
-      if (!files.length) { new Notice("没有插件托管的导航页可删除。"); return; }
+      if (!files.length) { new Notice(tr("没有插件托管的导航页可删除。")); return; }
       const confirmed = await new Promise(resolve => new DeletePagesModal(this, files, resolve).open());
       if (!confirmed || this.bulkDeleting) return;
       this.bulkDeleting = true;
@@ -3183,10 +3187,10 @@ function enhance(BasePlugin, core) {
           await this.app.vault.trash(file, false);
           deleted++;
         }
-        new Notice(`已将 ${deleted} 篇导航页移至 .trash，自动生成已暂停。`);
+        new Notice(tr("已将 {0} 篇导航页移至 .trash，自动生成已暂停。", [deleted]));
       } catch (error) {
         // A failed delete remains paused so successfully removed pages stay gone.
-        new Notice(`已删除 ${deleted} 篇；其余导航页保留。删除失败：${error.message}`);
+        new Notice(tr("已删除 {0} 篇；其余导航页保留。删除失败：{1}", [deleted, error.message]));
         console.error("[navigator-cards] delete failed", error, { wasInitialized });
       } finally {
         this.bulkDeleting = false;

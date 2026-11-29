@@ -11,7 +11,7 @@ exports.run = async page => {
   // Native tablet text-button padding is the source of both collapsed controls.
   await page.addStyleTag({content:`:root {--size-4-1:4px;--size-4-5:20px;} .is-tablet button:not(.clickable-icon){padding:var(--size-4-1) var(--size-4-5);}`});
   const exported = {exports:{}};
-  new Function('require','module','exports',fs.readFileSync(path.join(__dirname,'../cards.js'),'utf8'))(() => ({Modal:class {}}),exported,exported.exports);
+  new Function('require','module','exports',fs.readFileSync(path.join(__dirname,'../cards.js'),'utf8'))(name => name === "obsidian" ? {Modal:class {}} : require("." + name),exported,exported.exports);
   const detect = (flags,ua,platform,touch,classes=[]) => exported.exports.deviceProfile({isMobile:!flags.isDesktopApp},{body:{classList:{contains:name=>classes.includes(name)}}},flags,{userAgent:ua,platform,maxTouchPoints:touch});
   assert.equal(detect({isDesktopApp:true,isMacOS:true},'Macintosh','MacIntel',0).device,'desktop');
   assert.equal(detect({isMobileApp:true,isIosApp:true,isTablet:true},'iPad','iPad',5).device,'ipad');
