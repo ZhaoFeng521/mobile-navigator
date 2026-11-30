@@ -527,7 +527,7 @@ body.is-phone.nc-mobile-chrome-visible .nc-mobile-navigation .view-header::after
 .nc-settings[data-nc-form="tablet"] .nc-settings-tabs { max-width: 100%; }
 
 .nc-folder-card, .nc-note-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.nc-selection-bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; flex-wrap: nowrap; gap: 3px; margin-top: 12px; padding: 6px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); }
+.nc-selection-bar { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-top: 12px; padding: 6px; border: 1px solid var(--background-modifier-border); border-radius: 10px; background: var(--background-primary); }
 .nc-selection-bar[hidden] { display: none !important; }
 .nc-selection-count { margin-right: 3px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: min(12px, calc(11px * var(--nc-text-scale, 1))); color: var(--text-muted); }
 .nc-page .nc-selection-bar button.nc-button { flex: 0 0 auto; min-width: 40px; min-height: 36px; height: auto; padding: 6px 5px; font-size: min(13px, calc(12px * var(--nc-text-scale, 1))); white-space: nowrap; }

@@ -269,6 +269,10 @@ function button(parent, label, icon, callback, className = "") {
   return el;
 }
 
+function selectionRoots(items) {
+  return items.filter(item => !items.some(parent => parent instanceof TFolder && parent !== item && item.path.startsWith(parent.path + "/")));
+}
+
 // HTML popovers allow a single row of actual color swatches on desktop and mobile.
 function sheet(modal) {
   modal.modalEl.classList.add("nc-sheet");
@@ -703,21 +707,49 @@ function enhance(BasePlugin, core) {
   }
 
   class DeleteFileModal extends Modal {
-    constructor(plugin, file) { super(plugin.app); sheet(this); this.plugin = plugin; this.file = file; this.deleting = false; }
+    constructor(plugin, file, block) {
+      super(plugin.app); sheet(this);
+      this.plugin = plugin;
+      this.file = file;
+      this.block = block;
+      this.items = block ? selectionRoots([...block.selectedItems]) : [];
+      this.deleting = false;
+    }
     onOpen() {
-      this.titleEl.textContent = tr("删除文件");
-      element(this.contentEl, "p", "", tr("将 {0} 移入笔记库的 .trash 回收站。", [this.file.path]));
+      this.titleEl.textContent = this.block ? tr("批量{0}", [tr("删除")]) : tr("删除文件");
+      this.descriptionEl = element(this.contentEl, "p");
+      this.updateDescription();
       this.errorEl = element(this.contentEl, "p", "nc-create-error"); this.errorEl.setAttribute("role", "alert");
       const actions = element(this.contentEl, "div", "nc-modal-actions");
       button(actions, tr("取消"), null, () => this.close());
       this.deleteButton = button(actions, tr("移至回收站"), "trash-2", () => this.submit(), "mod-warning");
     }
+    updateDescription() {
+      this.descriptionEl.textContent = this.block
+        ? tr("将 {0} 项移入笔记库的 .trash 回收站。所选文件夹及其内容会一起移入。", [this.items.length])
+        : tr("将 {0} 移入笔记库的 .trash 回收站。", [this.file.path]);
+    }
     async submit() {
-      if (this.deleting) return;
+      if (this.deleting || this.deleteButton.disabled) return;
       this.deleting = true; this.deleteButton.disabled = true;
-      try { await this.plugin.deleteFile(this.file); this.close(); }
-      catch (error) { this.errorEl.textContent = error.message; }
-      finally { this.deleting = false; this.deleteButton.disabled = false; }
+      this.errorEl.textContent = "";
+      try {
+        if (this.block) {
+          await this.plugin.deleteSelection(this.items);
+          this.block.endSelection();
+        } else await this.plugin.deleteFile(this.file);
+        this.close();
+      } catch (error) {
+        this.errorEl.textContent = error.message;
+        if (this.block) {
+          this.items = this.items.filter(item => this.app.vault.getAbstractFileByPath(item.path) === item);
+          this.block.updateSelectionUI();
+          this.updateDescription();
+        }
+      } finally {
+        this.deleting = false;
+        this.deleteButton.disabled = !!this.block && this.items.length === 0;
+      }
     }
     onClose() { this.contentEl.empty(); }
   }
@@ -1657,6 +1689,9 @@ function enhance(BasePlugin, core) {
       });
       this.moveSelection = button(this.selectionBar, tr("移动"), null, () => this.openSelectionTransfer("move"));
       this.copySelection = button(this.selectionBar, tr("复制"), null, () => this.openSelectionTransfer("copy"));
+      this.trashSelection = button(this.selectionBar, tr("删除"), null, () => {
+        if (this.selectedItems.size) new DeleteFileModal(this.plugin, null, this).open();
+      });
       button(this.selectionBar, tr("取消"), null, () => this.endSelection());
       this.updateSelectionUI();
     }
@@ -1686,7 +1721,7 @@ function enhance(BasePlugin, core) {
       if (this.selectionBar) {
         this.selectionBar.hidden = !this.selectionMode;
         this.selectionCount.textContent = tr("已选 {0} 项", [this.selectedItems.size]);
-        this.copySelection.disabled = this.moveSelection.disabled = this.selectedItems.size === 0;
+        this.trashSelection.disabled = this.copySelection.disabled = this.moveSelection.disabled = this.selectedItems.size === 0;
       }
       for (const card of this.contentEl.querySelectorAll(".nc-selectable")) {
         const selected = this.selectedItems.has(this.selectableItems.get(card.dataset.path));
@@ -2652,6 +2687,41 @@ function enhance(BasePlugin, core) {
         await this.refreshAfterFileChange([oldPath]);
       });
     }
+    async deleteSelection(items) {
+      const vault = this.app.vault;
+      for (const item of items) {
+        if (vault.getAbstractFileByPath(item.path) !== item || item instanceof TFolder && item.isRoot()) {
+          throw new Error(tr("选择的项目已不存在，请重新选择。"));
+        }
+        if (item instanceof TFile && core.isManagedNavigatorFile(item, this.app.metadataCache, this.managedPaths)) {
+          throw new Error(tr("请在导航页维护设置中管理自动生成的导航页。"));
+        }
+        const busy = [...this.fileOperations].some(active => active === item
+          || item instanceof TFolder && active.path.startsWith(item.path + "/")
+          || active instanceof TFolder && item.path.startsWith(active.path + "/"));
+        if (busy) throw new Error(tr("“{0}”正在处理，请稍后再试。", [item.name]));
+      }
+      const affected = new Set();
+      let deleted = 0;
+      const plan = items.map(item => ({ item, path: item.path }));
+      for (const { item } of plan) this.fileOperations.add(item);
+      try {
+        for (const { item, path } of plan) {
+          if (vault.getAbstractFileByPath(path) !== item) throw new Error(tr("选择的项目已不存在，请重新选择。"));
+          await vault.trash(item, false);
+          deleted++;
+          affected.add(item instanceof TFolder ? path.split("/").slice(0, -1).join("/") : path);
+        }
+      } catch (error) {
+        throw new Error(tr("已移至回收站 {0}/{1} 项：{2}", [deleted, plan.length, error.message]));
+      } finally {
+        try {
+          if (affected.size) await this.refreshAfterFileChange([...affected]);
+        } finally {
+          for (const { item } of plan) this.fileOperations.delete(item);
+        }
+      }
+    }
     async copyItemTree(item, destination) {
       if (item instanceof TFolder) {
         const children = [...item.children];
@@ -2680,7 +2750,7 @@ function enhance(BasePlugin, core) {
             if (item instanceof TFile && core.isManagedNavigatorFile(item, this.app.metadataCache, this.managedPaths)) throw new Error(tr("不能单独复制或移动自动生成的导航页。"));
           }
           // A selected folder already includes its selected descendants.
-          const roots = unique.filter(item => !unique.some(parent => parent instanceof TFolder && parent !== item && item.path.startsWith(parent.path + "/")));
+          const roots = selectionRoots(unique);
           const destinations = new Set();
           const plan = [];
           for (const item of roots) {

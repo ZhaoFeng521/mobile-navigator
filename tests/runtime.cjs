@@ -416,6 +416,12 @@ async function main() {
       const result = await require("./list-previews.cjs").run(page);
       assert.deepEqual(errors, []); console.log(JSON.stringify(result, null, 2)); return;
     }
+    if (process.env.NAVIGATOR_BATCH_DELETE === "1") {
+      const result = await require("./batch-delete.cjs").run(page);
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify(result, null, 2));
+      return;
+    }
     if (process.env.NAVIGATOR_ITEM_ACTIONS === "1" || process.env.NAVIGATOR_DEVICES === "1" || process.env.NAVIGATOR_FOLDER_ICONS === "1" || process.env.NAVIGATOR_MOBILE_CHROME === "1" || process.env.NAVIGATOR_MULTISELECT === "1" || process.env.NAVIGATOR_FILE_MANAGER === "1" || process.env.NAVIGATOR_CUSTOMIZATION === "1" || process.env.NAVIGATOR_NAVIGATION === "1" || process.env.NAVIGATOR_HOMEPAGE === "1" || process.env.NAVIGATOR_LAYOUT === "1" || process.env.NAVIGATOR_OPTIONS === "1" || process.env.NAVIGATOR_FILTERS === "1" || process.env.NAVIGATOR_SETTINGS === "1") {
       const result = await require(process.env.NAVIGATOR_ITEM_ACTIONS === "1" ? "./item-actions.cjs" : process.env.NAVIGATOR_DEVICES === "1" ? "./devices.cjs" : process.env.NAVIGATOR_FOLDER_ICONS === "1" ? "./folder-icons.cjs" : process.env.NAVIGATOR_MOBILE_CHROME === "1" ? "./mobile-chrome.cjs" : process.env.NAVIGATOR_MULTISELECT === "1" ? "./multi-select.cjs" : process.env.NAVIGATOR_FILE_MANAGER === "1" ? "./file-manager.cjs" : process.env.NAVIGATOR_CUSTOMIZATION === "1" ? "./customization.cjs" : process.env.NAVIGATOR_SETTINGS === "1" ? "./settings.cjs" : process.env.NAVIGATOR_FILTERS === "1" ? "./filters.cjs" : process.env.NAVIGATOR_OPTIONS === "1" ? "./options.cjs" : process.env.NAVIGATOR_LAYOUT === "1" ? "./layout.cjs" : process.env.NAVIGATOR_HOMEPAGE === "1" ? "./homepage.cjs" : "./navigation.cjs").run(page);
       assert.deepEqual(errors, []);
