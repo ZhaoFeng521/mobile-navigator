@@ -83,6 +83,11 @@ exports.run = async page => {
   });
   assert.equal(await page.evaluate(() => plugin.getLanguage()), alternate);
   assert.equal(await page.locator(".nc-settings").getByRole("tab").first().textContent(), tr("主页", {}, alternate));
+  const settingNames = await page.locator(".nc-settings .setting-item-name").allTextContents();
+  for (const label of ["Home 所在目录", "排除目录（路径前缀）", "文件变更时自动重建"]) {
+    assert.ok(settingNames.includes(tr(label, {}, alternate)), label);
+    assert.ok(!settingNames.includes(label), `untranslated: ${label}`);
+  }
   await page.locator(".nc-settings").getByRole("tab").nth(1).click();
   assert.equal(await page.locator('.nc-settings option[value="horizontal"]').textContent(), tr("图标视图", {}, alternate));
   await page.locator(".nc-settings").getByRole("tab").first().click();
@@ -96,5 +101,36 @@ exports.run = async page => {
     await plugin.loadSettings();
     return plugin.getLanguage();
   }), locale);
+
+  const writing = await page.evaluate(async () => {
+    const vault = app.vault;
+    await vault.createFolder("日记");
+    await vault.createFolder("速记");
+    vault.hiddenFiles.set("日记/.keep", "hidden");
+    plugin.savedData.settings.interfaceLanguage = "en";
+    plugin.savedData.settings.diaryFolder = "日记";
+    plugin.savedData.settings.quickNoteFolder = "速记";
+    await plugin.loadSettings();
+    await plugin.workbench.cleanLegacyWritingFolders();
+    const defaultPaths = [plugin.settings.diaryFolder, plugin.settings.quickNoteFolder];
+    const hiddenPreserved = !!vault.getAbstractFileByPath("日记");
+    const emptyRemoved = !vault.getAbstractFileByPath("速记");
+    vault.hiddenFiles.delete("日记/.keep");
+    await vault.create("日记/旧日记.md", "keep this note");
+    await plugin.workbench.cleanLegacyWritingFolders();
+    const notePreserved = (await vault.cachedRead(vault.getAbstractFileByPath("日记/旧日记.md"))) === "keep this note";
+    await plugin.workbench.set("diaryFolder", "");
+    await plugin.workbench.set("quickNoteFolder", "速记");
+    await vault.createFolder("速记");
+    await plugin.loadSettings();
+    await plugin.workbench.cleanLegacyWritingFolders();
+    return { defaultPaths, hiddenPreserved, emptyRemoved, notePreserved,
+      customPaths: [plugin.settings.diaryFolder, plugin.settings.quickNoteFolder],
+      customFolderPreserved: !!vault.getAbstractFileByPath("速记") };
+  });
+  assert.deepEqual(writing, {
+    defaultPaths: ["Diary", "Quick Notes"], hiddenPreserved: true, emptyRemoved: true, notePreserved: true,
+    customPaths: ["", "速记"], customFolderPreserved: true
+  });
   return { locale, platforms: ["desktop", "mobile"] };
 };

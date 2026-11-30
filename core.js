@@ -359,7 +359,7 @@ var MOCNavigatorSettingTab = class extends import_obsidian.PluginSettingTab {
   display() {
     const { containerEl } = this;
     const lang = this.plugin.getLanguage();
-    const tr = (key, vars) => navigatorText("zh", key, vars);
+    const tr = (key, vars) => navigatorText(lang, key, vars);
     const defaultTemplate = getDefaultNavigatorPageTemplate(lang);
     containerEl.empty();
     containerEl.createEl("h2", { text: tr("settingsTitle") });

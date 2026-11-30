@@ -2346,7 +2346,7 @@ function enhance(BasePlugin, core) {
         }
         // Restored previews may predate registration of the code processor.
         // Discover pages after restoration, then invalidate those previews.
-        this.refreshManagedPaths().then(async () => {
+        this.workbench.cleanLegacyWritingFolders().catch(error => console.error("[navigator-cards]", error)).then(() => this.refreshManagedPaths()).then(async () => {
           if (this.cardsUnloaded) return;
           await this.recoverMarkdownViews();
           this.scheduleEmptyHomepage();

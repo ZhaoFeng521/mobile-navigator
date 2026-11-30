@@ -1,5 +1,5 @@
 "use strict";
-const { tr, languages, dateLabel } = require("./localization.js");
+const { tr, languages, language, dateLabel } = require("./localization.js");
 const { Modal, Notice, Setting, TFile, TFolder, setIcon } = require("obsidian");
 const defaultDiaryTemplate = (locale) => [
   "---\ntype: daily\ndate: {{date}}\n---\n# {{date}} {{weekday}}",
@@ -12,7 +12,10 @@ const ICONS = ["calendar-days", "check-square", "columns-3", "layout-dashboard",
 const SHORTCUTS = [["tagged", "颜色标记"], ["random", "随机回顾"]];
 const CONFIG = { modules: ["自定义工作台", "workbenchModules"], shortcuts: ["快捷入口自定义", "workbenchFolders"], folders: ["常用目录", "workbenchFolders"], pinned: ["置顶笔记", "workbenchPinned"], plugins: ["插件快捷入口", "workbenchCommands"] };
 const LANDSCAPE_MODULES = [["tasks","待办清单","list-checks"],["reading","继续阅读","book-open"],["folders","常用目录","folder"],["recent","最近编辑","history"],["queue","待读队列","bookmark"]];
-const DEFAULTS = { homeLandscapeReadingCount: 4, homeLayoutMode: "auto", homeLandscapeModules: ["tasks","reading","folders","recent"], workbenchEnabled: true, bottomNavLast: "favorites", diaryFolder: "日记", diaryTemplatePath: "", quickNoteFolder: "速记", workbenchModules: MODULES.map(([id]) => id), workbenchShortcuts: SHORTCUTS.map(([id]) => id), workbenchPinned: [], workbenchFolders: [], workbenchCommands: [], lastOpenedNote: "", workbenchViewPaths: {} };
+const DEFAULTS = { homeLandscapeReadingCount: 4, homeLayoutMode: "auto", homeLandscapeModules: ["tasks","reading","folders","recent"], workbenchEnabled: true, bottomNavLast: "favorites", diaryTemplatePath: "", workbenchModules: MODULES.map(([id]) => id), workbenchShortcuts: SHORTCUTS.map(([id]) => id), workbenchPinned: [], workbenchFolders: [], workbenchCommands: [], lastOpenedNote: "", workbenchViewPaths: {} };
+const WRITING_FOLDERS = { diaryFolder: ["日记", "Diary"], quickNoteFolder: ["速记", "Quick Notes"] };
+const usesChinesePaths = () => language() === "zh" || language() === "zh-TW";
+const defaultWritingFolder = key => WRITING_FOLDERS[key][usesChinesePaths() ? 0 : 1];
 function el(parent, tag, cls, text) {
   const node = parent.ownerDocument.createElement(tag); if (cls) node.className = cls;
   if (text !== undefined) node.textContent = text; parent.appendChild(node); return node;
@@ -160,7 +163,16 @@ class WorkbenchService {
     s.workbenchLayoutRevision = 2;
     for (const [key, value] of Object.entries(DEFAULTS)) if (s[key] === undefined || s[key] === null) s[key] = Array.isArray(value) ? [...value] : value;
     if (typeof s.workbenchEnabled !== "boolean") s.workbenchEnabled = true;
-    for (const key of ["diaryFolder", "quickNoteFolder"]) { try { s[key] = folderPath(s[key]); } catch { s[key] = DEFAULTS[key]; } }
+    s.customWritingFolders = Object.fromEntries(Object.keys(WRITING_FOLDERS).filter(key => s.customWritingFolders?.[key] === true).map(key => [key, true]));
+    for (const [key, defaults] of Object.entries(WRITING_FOLDERS)) {
+      try {
+        s[key] = folderPath(s[key]);
+        if (!s.customWritingFolders[key] && defaults.includes(s[key])) s[key] = defaultWritingFolder(key);
+      } catch {
+        delete s.customWritingFolders[key];
+        s[key] = defaultWritingFolder(key);
+      }
+    }
     if (typeof s.diaryTemplate !== "string" || !s.diaryTemplate.trim() || defaultDiaryTemplates.has(s.diaryTemplate)) s.diaryTemplate = defaultDiaryTemplate();
     if (typeof s.diaryTemplatePath !== "string") s.diaryTemplatePath = "";
     s.workbenchShortcuts = Array.isArray(s.workbenchShortcuts) ? [...new Set(s.workbenchShortcuts.filter(id => SHORTCUTS.some(([key]) => key === id)))] : [...DEFAULTS.workbenchShortcuts];
@@ -177,6 +189,22 @@ class WorkbenchService {
     this.calendar.normalize();
   }
   run(task) { const result = this.queue.then(task); this.queue = result.catch(() => {}); return result; }
+  async cleanLegacyWritingFolders() {
+    if (usesChinesePaths()) return;
+    const vault = this.app.vault;
+    const s = this.plugin.settings;
+    const configuredPaths = [s.homePath, s.diaryFolder, s.quickNoteFolder, s.diaryTemplatePath, ...s.workbenchFolders];
+    for (const [path] of Object.values(WRITING_FOLDERS)) {
+      const folder = vault.getAbstractFileByPath(path);
+      if (!(folder instanceof TFolder) || folder.children.length
+        || configuredPaths.some(configured => configured === path || configured?.startsWith(path + "/"))) continue;
+      // The vault index omits hidden files. Check the adapter before moving the folder.
+      const entries = await vault.adapter.list(path).catch(() => null);
+      if (!entries || entries.files.length || entries.folders.length || folder.children.length
+        || vault.getAbstractFileByPath(path) !== folder || this.plugin.cardsUnloaded) continue;
+      await vault.trash(folder, false);
+    }
+  }
   async ensureFolder(path) {
     let current = "";
     for (const part of path.split("/").filter(Boolean)) {
@@ -314,9 +342,11 @@ class WorkbenchService {
     const file = await this.run(async () => {
       const saved = this.app.vault.getAbstractFileByPath(this.plugin.settings.diaryTemplatePath);
       if (saved instanceof TFile && saved.extension === "md") return saved;
-      const folder = "模板"; await this.ensureFolder(folder);
+      const folder = usesChinesePaths() ? "模板" : "Templates";
+      const basename = usesChinesePaths() ? "日记模板" : "Diary Template";
+      await this.ensureFolder(folder);
       for (let index = 1; index <= 1000; index++) {
-        const path = `${folder}/日记模板${index === 1 ? "" : "-" + index}.md`;
+        const path = `${folder}/${basename}${index === 1 ? "" : "-" + index}.md`;
         if (this.app.vault.getAbstractFileByPath(path)) continue;
         this.assertDestination(path);
         const file = await this.create(path, this.plugin.settings.diaryTemplate || defaultDiaryTemplate());
@@ -343,9 +373,21 @@ class WorkbenchService {
     if (this.app.commands.executeCommandById(id) === false) throw new Error(tr("这个命令当前不可用。"));
   }
   async set(key, value) {
-    const before = this.plugin.settings[key];
-    try { if (["diaryFolder", "quickNoteFolder"].includes(key)) value = folderPath(value); this.plugin.settings[key] = value; await this.plugin.saveSettings(); this.plugin.scheduleViewRefresh(); }
-    catch (error) { this.plugin.settings[key] = before; new Notice(tr("设置未保存：{0}", [error.message])); }
+    const s = this.plugin.settings;
+    const before = s[key], previousFolders = s.customWritingFolders;
+    try {
+      if (Object.hasOwn(WRITING_FOLDERS, key)) {
+        value = folderPath(value);
+        s.customWritingFolders = { ...previousFolders, [key]: true };
+      }
+      s[key] = value;
+      await this.plugin.saveSettings();
+      this.plugin.scheduleViewRefresh();
+    } catch (error) {
+      s[key] = before;
+      s.customWritingFolders = previousFolders;
+      new Notice(tr("设置未保存：{0}", [error.message]));
+    }
   }
   renderSettings(home, writing) {
     new Setting(home).setName(tr("首页使用工作台")).setDesc(tr("固定展示继续阅读、待办、标签和笔记库统计，自动适配窄屏和宽屏。关闭后恢复文件夹首页。")).addToggle(t => t.setValue(this.plugin.settings.workbenchEnabled).onChange(v => this.set("workbenchEnabled", v)));
@@ -353,7 +395,7 @@ class WorkbenchService {
     for (const [scope, label] of [["pinned", tr("置顶笔记")], ["folders", tr("常用目录")]]) new Setting(home).setName(label).setDesc(tr("仅配置{0}。", [label])).addButton(b => b.setButtonText(tr("配置")).onClick(() => this.customize(scope)));
     for (const [key, name] of [["diaryFolder", tr("日记保存文件夹")], ["quickNoteFolder", tr("速记保存文件夹")]]) {
       new Setting(writing).setName(name).setDesc(tr("库内相对路径；可选择已有文件夹，也可输入新路径，首次保存时自动创建。留空表示库根目录。"))
-        .addText(t => t.setValue(this.plugin.settings[key]).setPlaceholder(DEFAULTS[key]).onChange(v => this.set(key, v)))
+        .addText(t => t.setValue(this.plugin.settings[key]).setPlaceholder(defaultWritingFolder(key)).onChange(v => this.set(key, v)))
         .addDropdown(d => {
           d.addOption("", tr("库根目录"));
           const paths = new Set(this.plugin.allVaultFolders().map(f => f.path).filter(Boolean)); if (this.plugin.settings[key]) paths.add(this.plugin.settings[key]);
