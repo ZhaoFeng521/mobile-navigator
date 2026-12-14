@@ -415,6 +415,23 @@ class ReinitializeModal extends Modal {
   onClose() { this.contentEl.empty(); this.resolve(this.confirmed); }
 }
 
+function propertyText(value) {
+  if (value === undefined || value === null) return "";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+function editedValue(input, original) {
+  if (input === propertyText(original)) return original;
+  if (typeof original === "number" && input.trim() && Number.isFinite(Number(input))) return Number(input);
+  if (typeof original === "boolean" && /^(true|false)$/.test(input)) return input === "true";
+  if (Array.isArray(original) && !input.startsWith("[")) return input.split(/[,，]/).map(x => x.trim()).filter(Boolean);
+  if (original && typeof original === "object") {
+    try { return JSON.parse(input); }
+    catch { throw new Error(tr("属性值格式无效，请检查：{0}", [input])); }
+  }
+  return input;
+}
+
 class CreationProperties {
   constructor(plugin, container, compact = false) {
     this.plugin = plugin;
@@ -424,6 +441,8 @@ class CreationProperties {
     this.fields = {};
     this.suggestions = {};
     this.rows = [];
+    this.initial = {};
+    this.keys = { tags:"tags", status:"status" };
     for (const [key, label] of [["tags", tr("标签")], ["status", tr("状态")]]) {
       const group=compact?element(this.container,"section","nc-creation-choice-group"):this.container;
       const field = element(group, "label", "nc-creation-field", label);
@@ -433,8 +452,10 @@ class CreationProperties {
       this.suggestions[key] = element(group, "div", "nc-creation-suggestions");
       input.addEventListener("input", () => { this.suggest(key); this.preview(); });
     }
+    this.templateFields = element(this.container, "div", "nc-template-fields");
+    this.templateFields.hidden = true;
     let extraParent=this.container;
-    if(compact){this.advanced=element(this.container,"details","nc-creation-advanced");const summary=element(this.advanced,"summary", "", tr("更多选项"));element(summary,"span","nc-creation-advanced-hint",tr("位置 · 属性"));extraParent=element(this.advanced,"div","nc-creation-advanced-body");this.extraParent=extraParent;}
+    if(compact){this.advanced=element(this.container,"details","nc-creation-advanced");const summary=element(this.advanced,"summary", "", tr("更多选项"));element(summary,"span","nc-creation-advanced-hint",tr("笔记属性"));extraParent=element(this.advanced,"div","nc-creation-advanced-body");this.extraParent=extraParent;}
     this.custom = element(extraParent, "div", "nc-creation-custom");
     button(extraParent, tr("添加属性"), "plus", () => this.addRow());
     let previewParent=this.container;
@@ -453,17 +474,75 @@ class CreationProperties {
     button(row, tr("删除属性"), "x", () => { this.rows = this.rows.filter(x => x !== entry); row.remove(); this.preview(); });
     key.focus();
   }
+  displayValue(key, value) {
+    if (key === this.keys.tags && Array.isArray(value)) return value.join(" ");
+    return propertyText(value);
+  }
+  fill(data) {
+    this.initial = data;
+    this.keys = {
+      tags: Object.hasOwn(data,"tag") && !Object.hasOwn(data,"tags") ? "tag" : "tags",
+      status: "status"
+    };
+    for (const [key,input] of Object.entries(this.fields)) {
+      const name = this.keys[key];
+      input.value = this.displayValue(name, data[name]);
+      this.suggest(key);
+    }
+    this.templateInputs = new Map();
+    this.templateFields.replaceChildren();
+    const keys = Object.keys(data).filter(k => !Object.values(this.keys).includes(k));
+    this.templateFields.hidden = !keys.length;
+    for (const key of keys) {
+      const field = element(this.templateFields, "div", "nc-creation-field");
+      element(field, "span", "", key);
+      const text = propertyText(data[key]);
+      const input = element(field, text.includes("\n") ? "textarea" : "input", "nc-create-input");
+      input.setAttribute("aria-label", key);
+      input.value = text;
+      input.addEventListener("input", () => this.preview());
+      this.templateInputs.set(key, input);
+      const remove = button(field, tr("删除属性"), "x", e => {
+        e.preventDefault();
+        field.remove(); this.templateInputs.delete(key); this.preview();
+      }, "nc-template-remove");
+      remove.querySelector(".nc-button-label").remove();
+      remove.setAttribute("aria-label", tr("删除属性") + " " + key);
+    }
+    this.preview();
+  }
+  refreshVariables(data) {
+    const inputs = new Map(this.templateInputs);
+    for (const [key,input] of Object.entries(this.fields)) inputs.set(this.keys[key], input);
+    for (const [key,input] of inputs) {
+      if (input.value === this.displayValue(key, this.initial[key])) input.value = this.displayValue(key, data[key]);
+    }
+    this.initial = data;
+    this.preview();
+  }
   get() {
     const properties = Object.create(null);
-    const tags = [...new Set(this.fields.tags.value.split(/[\s,，]+/).map(x => x.replace(/^#+/, "")).filter(Boolean))];
-    if (tags.some(tag => !/^[\p{L}\p{N}_/-]+$/u.test(tag) || /^\d+$/.test(tag))) throw new Error(tr("标签请使用文字、数字、下划线、短横线或 /，不能只有数字。"));
-    if (tags.length) properties.tags = tags;
-    if (this.fields.status.value.trim()) properties.status = this.fields.status.value.trim();
+    const tagKey = this.keys.tags;
+    const current = this.fields.tags.value;
+    if (Object.hasOwn(this.initial, tagKey) && current === this.displayValue(tagKey, this.initial[tagKey])) {
+      properties[tagKey] = this.initial[tagKey];
+    } else {
+      const tags = [...new Set(current.split(/[\s,，]+/).map(x => x.replace(/^#+/, "")).filter(Boolean))];
+      if (tags.some(tag => !/^[\p{L}\p{N}_/-]+$/u.test(tag) || /^\d+$/.test(tag))) throw new Error(tr("标签请使用文字、数字、下划线、短横线或 /，不能只有数字。"));
+      if (tags.length) properties[tagKey] = tagKey === "tag" && tags.length === 1 && !Array.isArray(this.initial[tagKey]) ? tags[0] : tags;
+    }
+    const read = (name, input) => {
+      const value = input.value;
+      if (value === propertyText(this.initial[name]) && Object.hasOwn(this.initial, name)) properties[name] = this.initial[name];
+      else if (value.trim()) properties[name] = editedValue(value.trim(), this.initial[name]);
+    };
+    read("status", this.fields.status);
+    for (const [name,input] of this.templateInputs || []) read(name,input);
     for (const { key, value } of this.rows) {
       const name = key.value.trim();
       if (!name && !value.value.trim()) continue;
-      if (!name || /[\r\n]/.test(name) || ["__proto__", "constructor", "prototype"].includes(name)) throw new Error(tr("请输入有效的属性名。"));
-      if (name in properties || ["tags", "status"].includes(name)) throw new Error(tr("属性名重复，请合并后再创建。"));
+      if (!name || /[\r\n]/.test(name) || ["__proto__", "constructor", "prototype", "autoNavigatorPages"].includes(name)) throw new Error(tr("请输入有效的属性名。"));
+      if (name in properties || ["tags", tagKey, "status"].includes(name)) throw new Error(tr("属性名重复，请合并后再创建。"));
       properties[name] = value.value.trim();
     }
     return properties;
@@ -486,7 +565,9 @@ class CreationProperties {
   }
   suggest(key) {
     const list = this.suggestions[key]; list.replaceChildren();
-    const input = this.fields[key], query = (key === "tags" ? input.value.split(/[\s,，]+/).pop().replace(/^#/, "") : input.value).toLocaleLowerCase();
+    const input = this.fields[key];
+    const preset = key === "tags" && input.value === this.displayValue(this.keys.tags, this.initial[this.keys.tags]);
+    const query = preset ? "" : (key === "tags" ? input.value.split(/[\s,，]+/).pop().replace(/^#/, "") : input.value).toLocaleLowerCase();
     const selected = new Set(this.fields.tags.value.split(/[\s,，]+/).map(x => x.replace(/^#/, "")));
     const matches = [...this.values?.[key] || []].filter(([value]) => value.toLocaleLowerCase().includes(query) && (key !== "tags" || !selected.has(value))).sort((a, b) => b[1] - a[1]).slice(0, 8);
     for (const [value, count] of matches) button(list, `${key === "tags" ? "#" : ""}${value} · ${count}`, null, () => {
@@ -506,60 +587,152 @@ class CreateItemModal extends Modal {
     this.leaf = leaf; this.now = now;
     this.creating = false;
   }
+  destination() {
+    const info = this.plugin.templates.core.stamp(this.now);
+    const title = this.titleInput?.value.trim().replace(/\.md$/i,"").trim() || this.input?.value.trim().replace(/\.md$/i,"");
+    const name = title || (this.kind === "quick" ? tr("速记") : tr("笔记")) + " " + info.date + " " + info.filenameTime;
+    return (this.folderPath ? this.folderPath + "/" : "") + name + ".md";
+  }
+  refreshVariables() {
+    if (this.titleInput && this.kind === "folder-note") {
+      this.filenameHint.textContent = tr("文件名：{0}.md", [this.destination().split("/").pop().slice(0, -3)]);
+    }
+    if (this.loading || !this.source) return;
+    try {
+      this.properties.refreshVariables(this.plugin.templates.fields(this.source, this.destination(), this.now));
+      this.errorEl.textContent = "";
+    } catch (error) { this.errorEl.textContent = error.message; }
+  }
+  async selectTemplate(path) {
+    const request = ++this.request;
+    this.loading = true;
+    this.createButton.disabled = true;
+    this.errorEl.textContent = "";
+    this.properties.container.inert = true;
+    try {
+      const source = path ? await this.plugin.templates.read(path) : "";
+      if (request !== this.request) return;
+      if (path === this.templatePath && source === this.source) return;
+      const values = this.plugin.templates.fields(source, this.destination(), this.now);
+      this.templatePath = path;
+      this.source = source;
+      this.properties.fill(values);
+      if (this.picker) {
+        this.pickerValue.textContent = path ? path.split("/").pop().replace(/\.md$/i,"") : tr("空白笔记");
+        this.picker.title = path || this.pickerValue.textContent;
+        this.picker.setAttribute("aria-label", tr("选择模板") + " · " + this.picker.title);
+      }
+    } catch (error) {
+      if (request !== this.request) return;
+      this.errorEl.textContent = error.message;
+      if (this.picker) this.picker.hidden = false;
+    } finally {
+      if (request === this.request) {
+        this.loading = false;
+        this.properties.container.inert = false;
+        this.createButton.disabled = this.templatePath === undefined;
+      }
+    }
+  }
   onOpen() {
     const label = this.kind === "folder" ? tr("文件夹") : this.kind === "diary" ? tr("日记") : this.kind === "quick" ? tr("速记") : tr("笔记");
-    this.titleEl.textContent = tr("新建{0}", [label]);
+    this.titleEl.textContent = ["folder-note","note"].includes(this.kind) ? tr("新建笔记") : tr("新建{0}", [label]);
     this.modalEl.classList.add("nc-creation-modal");
-    const compact=["diary","quick","folder-note"].includes(this.kind);if(compact)this.modalEl.classList.add("nc-creation-light");
+    this.contentEl.classList.add("nc-creation-content");
+    const compact = this.kind !== "folder";
+    const canPick = ["note","folder-note","quick"].includes(this.kind);
+    if (compact) this.modalEl.classList.add("nc-creation-light");
     applyAppearance(this.modalEl, this.plugin.settings);
-    const location = element(this.contentEl, "div", "nc-creation-location");
-    this.location = element(location, "span", "setting-item-description", tr("位置：{0}", [this.folderPath || tr("根目录")]));
-    button(location, tr("选择文件夹"), "folder-open", () => this.plugin.chooseCreationFolder(this.folderPath, path => { this.folderPath = path; this.location.textContent = tr("位置：{0}", [path || tr("根目录")]); }));
-    if (this.kind === "note" || this.kind === "folder") {
-      this.input = element(this.contentEl, "input", "nc-create-input");
-      this.input.type = "text";
-      this.input.placeholder = tr("输入{0}名称", [label]);
-      this.input.setAttribute("aria-label", tr("{0}名称", [label]));
-      this.input.addEventListener("keydown", event => {
+    if (this.kind === "note" || this.kind === "folder" || this.kind === "folder-note") {
+      const input = element(this.contentEl, "input", "nc-create-input nc-note-name");
+      input.type = "text";
+      input.placeholder = this.kind === "folder-note" ? tr("标题（选填）") : tr("输入{0}名称", [label]);
+      input.setAttribute("aria-label", tr("{0}名称", [label]));
+      input.addEventListener("keydown", event => {
         if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); this.submit(); }
       });
-    } else {
-      this.filenameHint=element(this.contentEl, "p", "setting-item-description nc-creation-filename", this.kind === "diary"
-        ? tr("文件名：{0}.md", [this.plugin.creationDate(this.now)])
-        : tr("速记按日期和时间自动命名。"));
+      input.addEventListener("input", () => this.refreshVariables());
+      if (this.kind === "folder-note") this.titleInput = input;
+      else this.input = input;
     }
-    if (this.kind === "diary") this.diaryHint=element(this.contentEl, "p", "setting-item-description", tr("属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。"));
-    if (this.kind !== "folder") this.properties = new CreationProperties(this.plugin, this.contentEl,compact);
-    if(compact){this.properties.extraParent.prepend(location);if(this.diaryHint)this.properties.extraParent.append(this.diaryHint);}
+    const location = element(this.contentEl, "div", "nc-creation-location");
+    this.location = element(location, "span", "setting-item-description", tr("位置：{0}", [this.folderPath || tr("根目录")]));
+    button(location, tr("选择文件夹"), "folder-open", () => this.plugin.chooseCreationFolder(this.folderPath, path => {
+      this.folderPath = path;
+      this.location.textContent = tr("位置：{0}", [path || tr("根目录")]);
+      this.refreshVariables();
+    }));
+    if (canPick) {
+      this.picker = button(this.contentEl, tr("选择模板"), "file-text",
+        () => this.plugin.workbench.pickTemplate(path => this.selectTemplate(path)), "nc-template-select");
+      this.picker.hidden = !this.plugin.settings.showTemplatePicker;
+      this.pickerValue = element(this.picker, "span", "nc-template-value");
+      setIcon(element(this.picker, "span", "nc-button-icon"), "chevron-down");
+    }
+    if (compact) {
+      this.properties = new CreationProperties(this.plugin, this.contentEl, true);
+      this.filenameHint = element(this.contentEl, "p", "setting-item-description nc-creation-filename");
+      if (this.kind === "diary") {
+        this.filenameHint.textContent = tr("文件名：{0}.md", [this.plugin.creationDate(this.now)]);
+        element(this.properties.extraParent, "p", "setting-item-description", tr("属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。"));
+      } else if (this.kind === "quick") {
+        this.properties.advanced.querySelector(".nc-creation-advanced-hint").textContent = tr("标题 · 属性");
+        const field = element(this.properties.extraParent, "label", "nc-creation-field", tr("标题（选填）"));
+        this.titleInput = element(field, "input", "nc-create-input");
+        this.titleInput.type = "text";
+        this.filenameHint.textContent = tr("速记按日期和时间自动命名。");
+        this.titleInput.addEventListener("input", () => {
+          this.filenameHint.textContent = this.titleInput.value.trim() ? tr("文件名：{0}.md", [this.destination().split("/").pop().slice(0,-3)]) : tr("速记按日期和时间自动命名。");
+          this.refreshVariables();
+        });
+        this.properties.extraParent.prepend(field);
+      } else if (this.kind === "folder-note") {
+        this.refreshVariables();
+      }
+    }
     this.errorEl = element(this.contentEl, "p", "nc-create-error");
     this.errorEl.setAttribute("role", "alert");
-    const actions = element(this.contentEl, "div", "nc-modal-actions");
-    if(compact){actions.classList.add("nc-creation-light-footer");actions.append(this.filenameHint);}else button(actions, tr("取消"), null, () => this.close());
+    const actions = element(compact ? this.modalEl : this.contentEl, "div", "nc-modal-actions");
+    if (compact) actions.classList.add("nc-creation-light-footer");
+    if (this.kind === "folder" || this.kind === "note") button(actions, tr("取消"), null, () => this.close());
+    else actions.append(this.filenameHint);
     this.createButton = button(actions, tr("创建"), null, () => this.submit(), "mod-cta");
-    // Focus the dialog, not a text field: mobile users see the entire form
-    // before choosing to type, without opening the software keyboard.
+    this.request = 0;
+    if (canPick) this.selectTemplate(this.plugin.templates.defaultPath(this.kind));
     this.modalEl.tabIndex = -1;
     this.modalEl.focus({ preventScroll: true });
   }
   async submit() {
-    if (this.creating) return;
+    if (this.creating || this.loading || this.createButton.disabled) return;
     this.creating = true;
     this.createButton.disabled = true;
     this.errorEl.textContent = "";
     try {
       const properties = this.properties?.get() || {};
+      const form = this.templatePath ? { source: this.source, initial: this.properties.initial } : null;
       if (this.kind === "diary") await this.plugin.workbench.diary(this.now, this.leaf, { folder: this.folderPath, properties });
-      else if (this.kind === "quick" || this.kind === "folder-note") await this.plugin.workbench.quickNote(this.leaf, this.now, { folder: this.folderPath, properties });
-      else await this.plugin.createItem(this.kind, this.folderPath, this.input.value, properties, this.leaf);
+      else if (this.kind === "quick" || this.kind === "folder-note") {
+        await this.plugin.workbench.quickNote(this.leaf, this.now, {
+          folder: this.folderPath, properties, title: this.titleInput.value, templatePath: this.templatePath, form, regular: this.kind === "folder-note"
+        });
+      } else {
+        await this.plugin.createItem(this.kind, this.folderPath, this.input.value, properties, this.leaf, this.templatePath, this.now, form);
+      }
+      if (this.templatePath !== undefined) {
+        // A settings failure must never invite a second creation of the same note.
+        try { await this.plugin.templates.used(this.kind, this.templatePath); }
+        catch (error) { new Notice(tr("设置未保存：{0}", [error.message])); }
+      }
       this.close();
     } catch (error) {
       this.errorEl.textContent = error.message;
+      if (this.picker && this.templatePath) this.picker.hidden = false;
     } finally {
       this.creating = false;
       this.createButton.disabled = false;
     }
   }
-  onClose() { this.contentEl.empty(); }
+  onClose() { this.request++; this.contentEl.empty(); }
 }
 
 class DisplayOptionsModal extends Modal {
@@ -623,6 +796,7 @@ function enhance(BasePlugin, core) {
       const action = this.operation === "copy" ? tr("复制") : tr("移动");
       this.titleEl.textContent = this.operation === "choose" ? tr("选择创建位置") : this.batch ? tr("批量{0}", [action]) : this.file instanceof TFolder ? tr("移动文件夹") : tr("移动文件");
       this.modalEl.addClass("nc-file-action-modal");
+      if (this.operation === "choose") this.modalEl.classList.add("nc-creation-destination");
       applyAppearance(this.modalEl, this.plugin.settings);
       applyFolderColor(this.modalEl, this.plugin.settings);
       if (this.operation !== "choose") element(this.contentEl, "p", "", this.batch ? tr("已选择 {0} 个项目", [this.items.length]) : this.file.path);
@@ -853,7 +1027,7 @@ function enhance(BasePlugin, core) {
       }));
       take("homePath", home); take("homeFileName", home);
       take("ribbonIcon", home).querySelector(".setting-item-description").textContent = tr("在左侧工具栏显示首页入口，点击在当前标签页打开导航首页。");
-      this.plugin.workbench.renderSettings(group("home", tr("工作台")), group("home", tr("日记与速记")));
+      this.plugin.workbench.renderSettings(group("home", tr("工作台")), group("home", tr("笔记与模板")), this.closeSettings);
       const pages = group("home", tr("导航页管理"));
       take("navigatorPageTemplate", pages).querySelector(".setting-item-description").textContent = tr("用于创建插件托管的目录页。必须包含 {{navigator}}；插件只会更新自动导航区域。");
       pages.appendChild(templateEditor);
@@ -1121,6 +1295,7 @@ function enhance(BasePlugin, core) {
       const home=!this.folderPath&&!this.navigationView;
       if(!home)button(actions,tr("新建文件夹"),'folder-plus',()=>this.plugin.showCreation('folder',this.folderPath,this.navigationLeaf),'nc-desktop-new-folder');
       else button(actions,tr("新建日记"),'calendar-days',()=>this.plugin.showCreation('diary',null,this.navigationLeaf),'nc-desktop-new-folder');
+      if (home) button(actions, tr("新建笔记"), "file-plus", () => this.plugin.showCreation("folder-note","",this.navigationLeaf), "nc-desktop-new-note");
       button(actions,home?tr("新建速记"):tr("新建笔记"),'plus',()=>this.plugin.showCreation(home?'quick':'folder-note',home?null:this.folderPath,this.navigationLeaf),'nc-desktop-create');
       if(this.navigationView==='filtered'&&this.filterPage)button(actions,tr("编辑筛选"),'ellipsis',()=>this.plugin.savedFilters.open(this,this.filterPage),'nc-desktop-edit-filter');
     }
@@ -1144,7 +1319,7 @@ function enhance(BasePlugin, core) {
       const create=button(doc.body,tr("新建"),"plus",()=>setOpen(menu.hidden),"nc-note-fab");
       create.querySelector(".nc-button-label").remove();create.title=tr("新建");create.setAttribute("aria-expanded","false");create.setAttribute("aria-controls",menu.id);
       const setOpen=open=>{menu.hidden=!open;backdrop.hidden=!open;create.classList.toggle("nc-fab-expanded",open);create.setAttribute("aria-expanded",String(open));create.setAttribute("aria-label",open?tr("收起新建菜单"):tr("新建"));create.title=open?tr("收起新建菜单"):tr("新建");if(open)track();};
-      const choices=home?[["diary",tr("新建日记"),"calendar-days"],["quick",tr("新建速记"),"notebook-pen"]]:[["folder",tr("新建文件夹"),"folder-plus"],["folder-note",tr("新建笔记"),"file-plus"]];
+      const choices=home?[["diary",tr("新建日记"),"calendar-days"],["quick",tr("新建速记"),"notebook-pen"],["folder-note",tr("新建笔记"),"file-plus"]]:[["folder",tr("新建文件夹"),"folder-plus"],["folder-note",tr("新建笔记"),"file-plus"]];
       for(const [kind,label,icon] of choices)button(menu,label,icon,()=>{setOpen(false);this.plugin.showCreation(kind,home?null:this.folderPath,leaf);},"nc-creation-menu-item");
       const escape=event=>{if(event.key==="Escape"&&!menu.hidden){event.preventDefault();setOpen(false);create.focus({preventScroll:true});}};
       doc.addEventListener("keydown",escape);
@@ -2031,6 +2206,7 @@ function enhance(BasePlugin, core) {
       this.folderCreatedTimes = new Map();
       this.notePreviews = new Map();
       this.settingsSaveQueue = Promise.resolve();
+      this.templates = new core.TemplateService(this, core);
       this.workbench = new core.WorkbenchService(this, core);
       this.savedFilters = new core.SavedFilters(this,core.FilterService);
       this.filePreviewService = new core.FilePreviewService(this);
@@ -2859,7 +3035,7 @@ function enhance(BasePlugin, core) {
     }
     async openPluginSettings() {
       const modal=new Modal(this.app);sheet(modal);modal.titleEl.textContent=tr("Mobile Home 设置");modal.modalEl.classList.add("nc-plugin-settings-sheet");modal.modalEl.setAttribute("role","dialog");modal.modalEl.setAttribute("aria-label",tr("Mobile Home 设置"));
-      const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;modal.onOpen=()=>tab.display();modal.open();
+      const tab=new CardsSettings(this.app,this);tab.containerEl=modal.contentEl;tab.closeSettings=()=>modal.close();modal.onOpen=()=>tab.display();modal.open();
     }
     showDisplayMenu(anchor,sorting=false) { new DisplayOptionsModal(this,sorting).open(); }
     async setFolderLayout(layout) {
@@ -2998,6 +3174,10 @@ function enhance(BasePlugin, core) {
     }
     creationDate(now) { return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-"); }
     showCreation(kind, folder = null, leaf = null, now = new Date()) {
+      if (kind === "quick" && this.settings.instantQuickNote) {
+        return this.workbench.quickNote(leaf || this.app.workspace.getLeaf(false), now, {folder: folder ?? this.settings.quickNoteFolder})
+          .catch(error => new Notice(error.message));
+      }
       const location = folder ?? (kind === "diary" ? this.settings.diaryFolder : kind === "quick" ? this.settings.quickNoteFolder : "");
       new CreateItemModal(this, kind, location || "", leaf || this.app.workspace.getLeaf(false), now).open();
     }
@@ -3013,7 +3193,7 @@ function enhance(BasePlugin, core) {
       }
       return `---\n${stringifyYaml(merged).trimEnd()}\n---\n${header ? body.slice(header[0].length) : body}`;
     }
-    async createItem(kind, folderPath, input, properties = {}, leaf = null) {
+    async createItem(kind, folderPath, input, properties = {}, leaf = null, templatePath = this.templates.defaultPath("note"), now = new Date(), form = null) {
       if (!["folder", "note"].includes(kind)) throw new Error(tr("无法创建这种类型。"));
       const parent = folderPath ? this.app.vault.getAbstractFileByPath(folderPath) : this.app.vault.getRoot();
       if (!(parent instanceof TFolder)) throw new Error(tr("当前文件夹已不存在，请先刷新导航。"));
@@ -3028,9 +3208,9 @@ function enhance(BasePlugin, core) {
         created = await this.app.vault.createFolder(path);
       } else {
         // Explicit creation stays in this folder even when _node routing is on.
-        this.navigatorCreatedPaths.add(path);
-        try { created = await this.app.vault.create(path, this.withCreationProperties("", properties)); }
-        finally { this.navigatorCreatedPaths.delete(path); }
+        const template = await this.templates.read(templatePath);
+        const body = this.templates.body(template, path, now, core.stamp(now), properties, form);
+        created = await this.workbench.create(path, body);
       }
       if (this.settings.initialized) {
         try { await this.rebuildByPaths([path, folderPath]); }

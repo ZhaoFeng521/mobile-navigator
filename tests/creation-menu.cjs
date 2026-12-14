@@ -20,11 +20,16 @@ exports.run=async(page,outDir)=>{
  assert.deepEqual(descriptions.map(v=>v.description),expected);assert.ok(descriptions.every(v=>v.below&&v.right));
  const fab=()=>page.locator('.nc-note-fab:not([hidden])');
  assert.equal(await page.locator('.nc-search-toggle:visible').count(),0);
- await fab().click();assert.deepEqual(await page.locator('.nc-creation-menu:visible button').allTextContents(),['新建日记','新建速记']);
+ await fab().click();assert.deepEqual(await page.locator('.nc-creation-menu:visible button').allTextContents(),['新建日记','新建速记','新建笔记']);
  await page.keyboard.press('Escape');assert.equal(await page.locator('.nc-creation-menu:visible').count(),0);
  await fab().click();await page.getByRole('button',{name:'新建日记',exact:true}).click();assert.ok((await page.locator('.nc-creation-location').textContent()).includes('固定日记'));
  await page.locator('.nc-creation-modal').getByRole('button',{name:'关闭',exact:true}).click();
  await fab().click();await page.getByRole('button',{name:'新建速记',exact:true}).click();assert.ok((await page.locator('.nc-creation-location').textContent()).includes('固定速记'));
+ await page.locator('.nc-creation-modal').getByRole('button',{name:'关闭',exact:true}).click();
+ await fab().click();
+ await page.getByRole('button',{name:'新建笔记',exact:true}).click();
+ assert.ok(await page.getByRole('textbox',{name:'笔记名称',exact:true}).isVisible());
+ assert.ok((await page.locator('.nc-creation-location').textContent()).includes('根目录'));
  await page.locator('.nc-creation-modal').getByRole('button',{name:'关闭',exact:true}).click();
  // Add native chrome; the plugin title occupies its center without moving native controls.
  await page.evaluate(()=>{const header=document.createElement('div');header.className='view-header';header.style.cssText='position:fixed;top:0;left:0;width:100%;height:54px;z-index:20';header.innerHTML='<span style="position:absolute;left:16px;top:16px">☰</span><span style="position:absolute;right:16px;top:16px">✎ ⋮</span>';app.workspace.activeLeaf.view.containerEl.prepend(header);app.workspace.activeLeaf.view.previewMode.containerEl.style.paddingTop='70px';plugin.scheduleViewRefresh();});await settle();
@@ -66,7 +71,7 @@ exports.run=async(page,outDir)=>{
  assert.ok(await page.evaluate(()=>app.vault.getAbstractFileByPath('生活/旅行/菜单目录')));
  await fab().click();await page.getByRole('button',{name:'新建笔记',exact:true}).click();assert.ok((await page.locator('.nc-creation-location').textContent()).includes('生活/旅行'));
  assert.equal(await page.locator('.nc-creation-light .nc-creation-choice-group').count(),2);
- assert.equal(await page.getByRole('textbox',{name:'笔记名称',exact:true}).count(),0);
+ assert.equal(await page.getByRole('textbox',{name:'笔记名称',exact:true}).count(),1);
  await page.getByRole('textbox',{name:'标签',exact:true}).fill('目录新标签');
  await page.getByRole('textbox',{name:'状态',exact:true}).fill('待整理');
  await page.locator('.nc-creation-advanced>summary').click();
@@ -75,10 +80,33 @@ exports.run=async(page,outDir)=>{
  await page.getByRole('textbox',{name:'属性值',exact:true}).fill('文件夹');
  await page.getByRole('button',{name:'创建',exact:true}).click();await settle();
  const created=await page.evaluate(()=>({path:app.workspace.activeLeaf.view.file?.path,properties:app.metadataCache.getFileCache(app.workspace.activeLeaf.view.file)?.frontmatter}));
- assert.match(created.path,/^生活\/旅行\/速记 .*\.md$/);
+ assert.match(created.path,/^生活\/旅行\/笔记 .*\.md$/);
  assert.deepEqual(created.properties,{tags:['目录新标签'],status:'待整理',来源:'文件夹'});
  assert.equal(await page.locator('.nc-creation-menu:visible').count(),0);
  const hidden=await page.evaluate(async()=>{plugin.settings.showEmptyFolders=false;plugin.settings.hideNavigatorFiles=true;await plugin.saveSettings();plugin.updateHiddenFileStyles();const scan=await plugin.scanVaultWithManagedFallback(),folders=[];const walk=n=>{for(const f of n.childFolders){folders.push(f);walk(f);}};walk(scan.root);return {zeros:folders.filter(f=>f.fileStats.fileCount===0).length,sourceExists:!!app.vault.getAbstractFileByPath('生活/旅行/菜单目录'),homeHidden:plugin.hiddenStyleEl.textContent.includes(plugin.settings.homeFileName+'.md')};});
  assert.equal(hidden.zeros,0);assert.equal(hidden.sourceExists,true);assert.equal(hidden.homeHidden,true);
- return {passed:true,cases:['contextual FAB actions and Escape/outside dismissal','fixed diary and quick-note folders','native center home title and removed search','create folder and file inside current directory','menu cleanup after opening a note'],previewDirectory:outDir};
+ await page.evaluate(()=>{plugin.settings.showEmptyFolders=true;plugin.workbench.customize('folders');});
+ await page.getByRole('button',{name:'搜索并添加目录',exact:true}).click();
+ const picker=page.locator('.nc-search-sheet'), search=picker.getByRole('searchbox');
+ for(const height of [788,410]){
+   await page.setViewportSize({width:359,height});
+   await search.fill('');
+   await page.waitForFunction(h=>document.querySelector('.nc-search-sheet').style.getPropertyValue('--nc-visible-height')===h+'px',height);
+   const initial=await search.boundingBox(), sheet=await picker.boundingBox();
+   assert.ok(initial.y>0 && sheet.y+sheet.height<=height+1);
+   const results=picker.locator('.nc-wb-search-results');
+   assert.ok(await results.evaluate(el=>el.scrollHeight>el.clientHeight && el.clientHeight>50));
+   await results.evaluate(el=>el.scrollTop=100);
+   for(const [query,count] of [['位置12',1],['不存在的文件夹',0],['位置',30]]){
+     await search.fill(query);
+     assert.equal(await picker.locator('.nc-wb-search-result').count(),count);
+     assert.equal(await results.evaluate(el=>el.scrollTop),0);
+     assert.deepEqual(await search.boundingBox(),initial);
+     assert.deepEqual(await picker.boundingBox(),sheet);
+     if(!count) assert.ok(await picker.getByText('没有匹配的结果').isVisible());
+     if(count===1) await page.screenshot({path:outDir+'/search-'+height+'.png'});
+   }
+ }
+ await picker.getByRole('button',{name:'取消',exact:true}).click();
+ return {passed:true,cases:['home regular note','fixed favorites search across results and viewport sizes','contextual FAB actions and Escape/outside dismissal','fixed diary and quick-note folders','native center home title and removed search','create folder and file inside current directory','menu cleanup after opening a note'],previewDirectory:outDir};
 };
