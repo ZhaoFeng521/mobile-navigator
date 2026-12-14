@@ -638,5 +638,13 @@
   "创建成功后，分别更新普通笔记和速记的默认模板。": "Nach dem Erstellen die Standardvorlage für Notizen und Schnellnotizen getrennt aktualisieren.",
   "标题（选填）": "Titel (optional)",
   "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Wähle eine Markdown-Datei im Tresor. Unterstützte Variablen sind {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
-  "标题 · 位置 · 属性": "Titel · Ort · Eigenschaften"
+  "标题 · 位置 · 属性": "Titel · Ort · Eigenschaften",
+  "标题 · 属性": "Titel · Eigenschaften",
+  "模板已更改，请重新选择。": "Die Vorlage wurde geändert. Bitte erneut auswählen.",
+  "属性值格式无效，请检查：{0}": "Ungültiger Eigenschaftswert: {0}",
+  "认领模板": "Vorlage importieren",
+  "已复制到模板文件夹：{0}": "In den Vorlagenordner kopiert: {0}",
+  "目录及子目录中的 Markdown 文件自动可用。认领模板会复制所选笔记，保留原文件。": "Markdown-Dateien in diesem Ordner und seinen Unterordnern stehen als Vorlagen zur Verfügung. Beim Import wird die Notiz kopiert. Das Original bleibt erhalten.",
+  "一键速记": "Schnellnotiz mit einem Tippen",
+  "跳过表单，按默认模板在速记文件夹中创建并打开笔记。": "Formular überspringen und eine neue Notiz mit der Standardvorlage im Schnellnotizen-Ordner erstellen und öffnen."
 }

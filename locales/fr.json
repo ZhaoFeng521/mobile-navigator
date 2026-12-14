@@ -638,5 +638,13 @@
   "创建成功后，分别更新普通笔记和速记的默认模板。": "Après la création, actualiser séparément le modèle des notes et celui des notes rapides.",
   "标题（选填）": "Titre (facultatif)",
   "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Choisissez un fichier Markdown du coffre. Variables disponibles {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
-  "标题 · 位置 · 属性": "Titre · Emplacement · Propriétés"
+  "标题 · 位置 · 属性": "Titre · Emplacement · Propriétés",
+  "标题 · 属性": "Titre · Propriétés",
+  "模板已更改，请重新选择。": "Le modèle a changé. Sélectionnez-le à nouveau.",
+  "属性值格式无效，请检查：{0}": "Valeur de propriété incorrecte : {0}",
+  "认领模板": "Importer un modèle",
+  "已复制到模板文件夹：{0}": "Copié dans le dossier des modèles : {0}",
+  "目录及子目录中的 Markdown 文件自动可用。认领模板会复制所选笔记，保留原文件。": "Les fichiers Markdown de ce dossier et de ses sous-dossiers sont disponibles comme modèles. L’import crée une copie de la note et conserve l’original.",
+  "一键速记": "Note rapide en un geste",
+  "跳过表单，按默认模板在速记文件夹中创建并打开笔记。": "Ignorer le formulaire et ouvrir une nouvelle note dans le dossier des notes rapides avec le modèle par défaut."
 }

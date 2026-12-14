@@ -16,9 +16,13 @@ Mobile Home gives Obsidian a redesigned home screen and file browser for phones,
 
 ## Note templates
 
-Go to **Settings → Mobile Home → Home → Notes and templates**. Choose a template folder or search Markdown files across the vault. **New template** opens an editable sample. Set separate defaults for regular and quick notes. Use **Choose template** to switch templates or start with a blank note. **Remember last template** updates the corresponding default after successful creation.
+Under **Settings → Mobile Home → Home → Notes and templates**, select a template folder. Markdown notes in the folder and its subfolders become available automatically. **New template** opens a sample for editing. **Import template** copies an existing note into the folder, keeps the original in place and adds a number if the filename is taken.
 
-Set an optional title under **More options**. Use `{{title}}` for the final filename without its extension, `{{folder}}` for the parent folder name, and `{{date}}`, `{{time}}`, `{{weekday}}` or `{{date:YYYY-MM}}` for dates and times. Mobile Home does not run Templater scripts. Tags are merged, other properties entered in the form take precedence, and existing journal entries open unchanged.
+On the home screen, tap **＋ → New note**. Enter an optional title, choose the destination and select a template. The form shows the template’s YAML properties, including `tags` or `tag`, `label` and `status`. Edit or remove them before creating the note. These changes apply only to the new note.
+
+Regular and quick notes have separate defaults. Choose a blank note to skip the template. **Remember last template** updates the default after successful creation. **One-tap quick note** skips the form and opens a new note using the quick note default. Existing journal entries open unchanged.
+
+Use `{{title}}` for the final filename without its extension, `{{folder}}` for the parent folder name, and `{{date}}`, `{{time}}`, `{{weekday}}` or `{{date:YYYY-MM}}` for dates and times. Mobile Home does not run Templater scripts.
 
 ## Mobile Interface
 
