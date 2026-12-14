@@ -624,5 +624,19 @@
   "（本层）": " (this folder only)",
   "＋ 新建": "+ New",
   "＋ 添加": "+ Add",
-  "＋ 添加属性条件": "+ Add attribute conditions"
+  "＋ 添加属性条件": "+ Add attribute conditions",
+  "笔记与模板": "Notes and templates",
+  "空白笔记": "Blank note",
+  "模板不可用，请重新选择：{0}": "Template unavailable. Choose another template: {0}",
+  "选择模板": "Choose template",
+  "新建模板": "New template",
+  "模板文件夹": "Template folder",
+  "新建笔记默认模板": "Default note template",
+  "速记默认模板": "Default quick note template",
+  "新建时显示模板选择": "Show template picker on creation",
+  "记住上次使用的模板": "Remember last template",
+  "创建成功后，分别更新普通笔记和速记的默认模板。": "After creation, update the default separately for regular and quick notes.",
+  "标题（选填）": "Title (optional)",
+  "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Choose a Markdown file in your vault. Supported variables include {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
+  "标题 · 位置 · 属性": "Title · Location · Properties"
 }

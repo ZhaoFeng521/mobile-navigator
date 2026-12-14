@@ -624,5 +624,19 @@
   "（本层）": "(este piso)",
   "＋ 新建": "+ Nuevo",
   "＋ 添加": "+ Agregar",
-  "＋ 添加属性条件": "+ Agregar condiciones de atributos"
+  "＋ 添加属性条件": "+ Agregar condiciones de atributos",
+  "笔记与模板": "Notas y plantillas",
+  "空白笔记": "Nota en blanco",
+  "模板不可用，请重新选择：{0}": "Plantilla no disponible. Elige otra: {0}",
+  "选择模板": "Elegir plantilla",
+  "新建模板": "Nueva plantilla",
+  "模板文件夹": "Carpeta de plantillas",
+  "新建笔记默认模板": "Plantilla de notas predeterminada",
+  "速记默认模板": "Plantilla de notas rápidas predeterminada",
+  "新建时显示模板选择": "Mostrar plantillas al crear",
+  "记住上次使用的模板": "Recordar la última plantilla",
+  "创建成功后，分别更新普通笔记和速记的默认模板。": "Al crear una nota, actualizar por separado la plantilla de notas normales y rápidas.",
+  "标题（选填）": "Título (opcional)",
+  "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Elige un archivo Markdown de la bóveda. Variables disponibles {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
+  "标题 · 位置 · 属性": "Título · Ubicación · Propiedades"
 }

@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | **Português**
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | **Português** | [Українська](./README.uk.md)
 
 O Mobile Home oferece ao Obsidian uma tela inicial e um navegador de arquivos adaptados para celulares, tablets e computadores.
 
@@ -12,7 +12,7 @@ O Mobile Home oferece ao Obsidian uma tela inicial e um navegador de arquivos ad
 - **Pastas de filtro.** Filtre notas por tags, estado, propriedades ou pasta e salve os filtros na tela inicial.
 - **Três modos de visualização.** Alterne entre ícones, lista e cartões, com trechos e prévias de imagens.
 - **Captura rápida.** Crie uma nota rápida ou uma entrada de diário na tela inicial, ou uma nota na pasta atual.
-- **Idioma da interface.** Segue o idioma do Obsidian por padrão e usa inglês quando necessário. Escolha entre 9 idiomas em Início → Versão do plugin → Idioma da interface e reative o plugin ou reinicie o Obsidian.
+- **Idioma da interface.** Segue o idioma do Obsidian por padrão e usa inglês quando necessário. Escolha entre 10 idiomas em Início → Versão do plugin → Idioma da interface e reative o plugin ou reinicie o Obsidian.
 
 ## Interface móvel
 

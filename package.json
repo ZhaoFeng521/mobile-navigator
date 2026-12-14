@@ -1,12 +1,13 @@
 {
   "name": "mobile-home",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "private": true,
   "description": "Mobile-first home screen and file browser for Obsidian",
   "license": "MIT",
   "scripts": {
     "build": "node build.cjs",
     "test": "node tests/localization.cjs && node tests/saved-filter-matching.cjs",
+    "test:templates": "NAVIGATOR_TEMPLATES=1 node tests/runtime.cjs",
     "test:ui": "NAVIGATOR_FOLDER_HOME=1 node tests/runtime.cjs"
   },
   "devDependencies": {

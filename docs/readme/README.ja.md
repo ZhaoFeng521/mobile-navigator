@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | **日本語** | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | **日本語** | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md) | [Українська](./README.uk.md)
 
 Mobile Home は、スマートフォン向けに再設計したホーム画面とファイルブラウザーを Obsidian に追加します。タブレットやデスクトップでも利用できます。
 
@@ -12,7 +12,7 @@ Mobile Home は、スマートフォン向けに再設計したホーム画面�
 - **フィルターフォルダ。** タグ、ステータス、プロパティ、フォルダーの範囲でノートを絞り込み、条件をホームに保存できます。
 - **3つの閲覧ビュー。** アイコン・一覧・カード表示に切り替え、概要や画像のプレビューを確認できます。
 - **クイック記録。** ホームでクイックノートや日記を作成したり、現在のフォルダーにノートを追加したりできます。
-- **表示言語。** 既定では Obsidian に従い、未設定または未対応の場合は英語を使います。「ホーム → プラグインのバージョン → 表示言語」で 9 言語から選び、プラグインを再度有効にするか Obsidian を再起動してください。
+- **表示言語。** 既定では Obsidian に従い、未設定または未対応の場合は英語を使います。「ホーム → プラグインのバージョン → 表示言語」で 10 言語から選び、プラグインを再度有効にするか Obsidian を再起動してください。
 
 ## モバイル画面
 

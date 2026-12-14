@@ -624,5 +624,19 @@
   "（本层）": "(cet étage)",
   "＋ 新建": "+ Nouveau",
   "＋ 添加": "+ Ajouter",
-  "＋ 添加属性条件": "+ Ajouter des conditions d'attribut"
+  "＋ 添加属性条件": "+ Ajouter des conditions d'attribut",
+  "笔记与模板": "Notes et modèles",
+  "空白笔记": "Note vide",
+  "模板不可用，请重新选择：{0}": "Modèle indisponible. Choisissez-en un autre : {0}",
+  "选择模板": "Choisir un modèle",
+  "新建模板": "Nouveau modèle",
+  "模板文件夹": "Dossier des modèles",
+  "新建笔记默认模板": "Modèle de note par défaut",
+  "速记默认模板": "Modèle de note rapide par défaut",
+  "新建时显示模板选择": "Afficher les modèles à la création",
+  "记住上次使用的模板": "Mémoriser le dernier modèle",
+  "创建成功后，分别更新普通笔记和速记的默认模板。": "Après la création, actualiser séparément le modèle des notes et celui des notes rapides.",
+  "标题（选填）": "Titre (facultatif)",
+  "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Choisissez un fichier Markdown du coffre. Variables disponibles {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
+  "标题 · 位置 · 属性": "Titre · Emplacement · Propriétés"
 }
