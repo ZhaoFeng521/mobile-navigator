@@ -624,19 +624,5 @@
   "（本层）": "(diese Etage)",
   "＋ 新建": "+ Neu",
   "＋ 添加": "+ Hinzufügen",
-  "＋ 添加属性条件": "+ Attributbedingungen hinzufügen",
-  "笔记与模板": "Notizen und Vorlagen",
-  "空白笔记": "Leere Notiz",
-  "模板不可用，请重新选择：{0}": "Vorlage nicht verfügbar. Bitte neu auswählen: {0}",
-  "选择模板": "Vorlage wählen",
-  "新建模板": "Neue Vorlage",
-  "模板文件夹": "Vorlagenordner",
-  "新建笔记默认模板": "Standardvorlage für Notizen",
-  "速记默认模板": "Standardvorlage für Schnellnotizen",
-  "新建时显示模板选择": "Vorlagenauswahl beim Erstellen anzeigen",
-  "记住上次使用的模板": "Letzte Vorlage merken",
-  "创建成功后，分别更新普通笔记和速记的默认模板。": "Nach dem Erstellen die Standardvorlage für Notizen und Schnellnotizen getrennt aktualisieren.",
-  "标题（选填）": "Titel (optional)",
-  "可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。": "Wähle eine Markdown-Datei im Tresor. Unterstützte Variablen sind {{title}}, {{date}}, {{time}}, {{weekday}}, {{folder}}, {{date:YYYY-MM}}.",
-  "标题 · 位置 · 属性": "Titel · Ort · Eigenschaften"
+  "＋ 添加属性条件": "+ Attributbedingungen hinzufügen"
 }

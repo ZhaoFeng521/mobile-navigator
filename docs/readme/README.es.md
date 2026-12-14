@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | **Español** | [Português](./README.pt.md) | [Українська](./README.uk.md)
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | **Español** | [Português](./README.pt.md)
 
 Mobile Home ofrece a Obsidian una pantalla de inicio y un explorador de archivos diseñados para teléfonos, tabletas y equipos de escritorio.
 
@@ -12,7 +12,7 @@ Mobile Home ofrece a Obsidian una pantalla de inicio y un explorador de archivos
 - **Carpetas de filtro.** Filtra notas por etiquetas, estado, propiedades o carpeta y guarda los filtros en Inicio.
 - **Tres vistas de navegación.** Alterna entre iconos, lista y tarjetas, con extractos y vistas previas de imágenes.
 - **Captura rápida.** Crea una nota rápida o una entrada de diario desde Inicio, o una nota dentro de la carpeta actual.
-- **Idioma de la interfaz.** Sigue el idioma de Obsidian por defecto y recurre al inglés si hace falta. Elige entre 10 idiomas en Inicio → Versión del complemento → Idioma de la interfaz y vuelve a activar el complemento o reinicia Obsidian.
+- **Idioma de la interfaz.** Sigue el idioma de Obsidian por defecto y recurre al inglés si hace falta. Elige entre 9 idiomas en Inicio → Versión del complemento → Idioma de la interfaz y vuelve a activar el complemento o reinicia Obsidian.
 
 ## Interfaz móvil
 

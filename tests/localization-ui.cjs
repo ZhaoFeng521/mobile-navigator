@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { resolveLanguage, tr } = require("../localization.js");
 
 exports.run = async page => {
-  const locale = resolveLanguage(process.env.NAVIGATOR_TEST_APP_LANGUAGE ?? "zh");
+  const locale = resolveLanguage(process.env.NAVIGATOR_TEST_APP_LANGUAGE);
   const expected = key => tr(key, {}, locale);
   assert.equal(await page.evaluate(() => plugin.getLanguage()), locale);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -37,14 +37,6 @@ exports.run = async page => {
       `Layout overflows in ${locale} on ${mobile ? "mobile" : "desktop"}`);
     await page.evaluate(() => plugin.settingsTab.containerEl.remove());
 
-    await page.evaluate(() => plugin.showCreation("folder-note", "科研"));
-    const dialog = page.locator(".nc-creation-modal");
-    assert.equal(await dialog.locator(".nc-template-value").textContent(), expected("空白笔记"));
-    assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true, locale);
-    await dialog.locator(".nc-template-select").click();
-    const picker = page.locator(".nc-workbench-modal");
-    await picker.locator(".nc-wb-search-result").first().click();
-    await dialog.getByRole("button", { name: expected("关闭"), exact: true }).click();
     await home.locator(".nc-home-main-entry").nth(1).click({ timeout: 5000 });
     await page.waitForFunction(() =>
       app.workspace.activeLeaf.view.file.path === plugin.settings.workbenchViewPaths.favorites,
@@ -80,7 +72,7 @@ exports.run = async page => {
   const languageDropdown = page.locator(".nc-settings .setting-item")
     .filter({ has: page.getByText(expected("界面语言"), { exact: true }) }).locator("select");
   assert.equal(await languageDropdown.inputValue(), "auto");
-  assert.equal(await languageDropdown.locator("option").count(), 11);
+  assert.equal(await languageDropdown.locator("option").count(), 10);
   const alternate = locale === "ja" ? "en" : "ja";
   await languageDropdown.selectOption(alternate);
   await page.waitForFunction(value => plugin.savedData.settings.interfaceLanguage === value, alternate);

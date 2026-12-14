@@ -5,7 +5,7 @@ const { initializeLanguage, language, languages, languageNames, applyLanguagePre
 for (const [appLocale, expected] of Object.entries({
   "zh-CN": "zh", "zh-Hans": "zh", "zh-Hant": "zh-TW", "zh-HK": "zh-TW",
   "zh_MO": "zh-TW", "pt-BR": "pt", "es-419": "es", "ko-KR": "ko",
-  "uk": "uk", "uk-UA": "uk", "uk_UA": "uk", "en-GB": "en", ru: "en", "": "en"
+  "en-GB": "en", ru: "en", "": "en"
 })) {
   assert.equal(resolveLanguage(appLocale), expected);
 }

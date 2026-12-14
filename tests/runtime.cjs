@@ -344,12 +344,6 @@ async function main() {
       await app.workspace.getLeaf("tab").openFile(app.vault.getAbstractFileByPath("欢迎.md"));
       await plugin.onload(); await plugin.openCards();
     }, (process.env.NAVIGATOR_LANDSCAPE === "1" || process.env.NAVIGATOR_WIDGET_REMOVAL === "1" || process.env.NAVIGATOR_TOUCH_EDITOR === "1" || process.env.NAVIGATOR_CREATION === "1") || process.env.NAVIGATOR_HOME_WIDGETS === "1" || process.env.NAVIGATOR_WORKBENCH === "1" || process.env.NAVIGATOR_WORKBENCH_LAYOUT === "1" || process.env.NAVIGATOR_WORKBENCH_CONFIG === "1" || process.env.NAVIGATOR_FIXED_HOME === "1" || process.env.NAVIGATOR_APPEARANCE === "1" || process.env.NAVIGATOR_FLOATING_HEADER === "1");
-    if (process.env.NAVIGATOR_TEMPLATES === "1") {
-      const result = await require("./templates.cjs").run(page, outDir);
-      assert.deepEqual(errors, []);
-      console.log(JSON.stringify(result));
-      return;
-    }
     if (process.env.NAVIGATOR_LOCALIZATION === "1") {
       const result = await require("./localization-ui.cjs").run(page);
       assert.deepEqual(errors, []);

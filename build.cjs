@@ -21,7 +21,6 @@ const localization = read("localization.js")
 const modules = [
   ["navigatorHomeWidgets", "home-widgets.js"],
   ["navigatorActivityCalendar", "activity-calendar.js"],
-  ["navigatorTemplates", "template-service.js"],
   ["navigatorWorkbench", "workbench.js"],
   ["navigatorFilePreviews", "file-previews.js"],
   ["navigatorFilterService", "filter-service.js"],
@@ -39,8 +38,6 @@ const sections = [
   MOCNavigatorSettingTab, collectManagedNavigatorPathSet, isManagedNavigatorPageContent,
   isManagedNavigatorFile, findFolderByPath, isFolderExcluded, computeHomePath, mocPathForNode, scanVault,
   defaultNavigatorIntros: DEFAULT_NAVIGATOR_INTROS,
-  stamp: navigatorWorkbench.stamp,
-  TemplateService: navigatorTemplates.TemplateService,
   WorkbenchService: navigatorWorkbench.WorkbenchService,
   FilePreviewService: navigatorFilePreviews.FilePreviewService,
   HomeWidgetsService: navigatorHomeWidgets.HomeWidgetsService,

@@ -57,7 +57,7 @@ function dateLabel(date, options) {
 const languages = ["zh", ...Object.keys(catalogs)];
 const languageNames = Object.freeze({
   zh: "简体中文", "zh-TW": "繁體中文", en: "English", ja: "日本語", ko: "한국어",
-  de: "Deutsch", fr: "Français", es: "Español", pt: "Português", uk: "Українська"
+  de: "Deutsch", fr: "Français", es: "Español", pt: "Português"
 });
 function applyLanguagePreference(value) {
   const preference = languages.includes(value) ? value : "auto";

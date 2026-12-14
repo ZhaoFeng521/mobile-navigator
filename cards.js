@@ -529,35 +529,7 @@ class CreateItemModal extends Modal {
         : tr("速记按日期和时间自动命名。"));
     }
     if (this.kind === "diary") this.diaryHint=element(this.contentEl, "p", "setting-item-description", tr("属性用于新日记；当天已有日记时直接打开，保留原有内容和属性。"));
-    if (["quick", "note", "folder-note"].includes(this.kind)) {
-      this.templatePath = this.plugin.templates.defaultPath(this.kind);
-      if (this.plugin.settings.showTemplatePicker) {
-        const picker = button(this.contentEl, tr("选择模板"), "file-text",
-          () => this.plugin.workbench.pickTemplate(update), "nc-template-select");
-        const value = element(picker, "span", "nc-template-value");
-        setIcon(element(picker, "span", "nc-button-icon"), "chevron-down");
-        const update = path => {
-          this.templatePath = path;
-          value.textContent = path ? path.split("/").pop().replace(/\.md$/i, "") : tr("空白笔记");
-          picker.title = path || value.textContent;
-          picker.setAttribute("aria-label", tr("选择模板") + " · " + picker.title);
-        };
-        update(this.templatePath);
-      }
-    }
     if (this.kind !== "folder") this.properties = new CreationProperties(this.plugin, this.contentEl,compact);
-    if (this.kind === "quick" || this.kind === "folder-note") {
-      this.properties.advanced.querySelector(".nc-creation-advanced-hint").textContent = tr("标题 · 位置 · 属性");
-      const field = element(this.properties.extraParent, "label", "nc-creation-field", tr("标题（选填）"));
-      this.titleInput = element(field, "input", "nc-create-input");
-      this.titleInput.type = "text";
-      this.titleInput.addEventListener("input", () => {
-        this.filenameHint.textContent = this.titleInput.value.trim()
-          ? tr("文件名：{0}.md", [this.titleInput.value.trim().replace(/\.md$/i, "")])
-          : tr("速记按日期和时间自动命名。");
-      });
-      this.properties.extraParent.prepend(field);
-    }
     if(compact){this.properties.extraParent.prepend(location);if(this.diaryHint)this.properties.extraParent.append(this.diaryHint);}
     this.errorEl = element(this.contentEl, "p", "nc-create-error");
     this.errorEl.setAttribute("role", "alert");
@@ -577,18 +549,8 @@ class CreateItemModal extends Modal {
     try {
       const properties = this.properties?.get() || {};
       if (this.kind === "diary") await this.plugin.workbench.diary(this.now, this.leaf, { folder: this.folderPath, properties });
-      else if (this.kind === "quick" || this.kind === "folder-note") {
-        await this.plugin.workbench.quickNote(this.leaf, this.now, {
-          folder: this.folderPath, properties, title: this.titleInput.value, templatePath: this.templatePath
-        });
-      } else {
-        await this.plugin.createItem(this.kind, this.folderPath, this.input.value, properties, this.leaf, this.templatePath, this.now);
-      }
-      if (this.templatePath !== undefined) {
-        // A settings failure must never invite a second creation of the same note.
-        try { await this.plugin.templates.used(this.kind, this.templatePath); }
-        catch (error) { new Notice(tr("设置未保存：{0}", [error.message])); }
-      }
+      else if (this.kind === "quick" || this.kind === "folder-note") await this.plugin.workbench.quickNote(this.leaf, this.now, { folder: this.folderPath, properties });
+      else await this.plugin.createItem(this.kind, this.folderPath, this.input.value, properties, this.leaf);
       this.close();
     } catch (error) {
       this.errorEl.textContent = error.message;
@@ -891,7 +853,7 @@ function enhance(BasePlugin, core) {
       }));
       take("homePath", home); take("homeFileName", home);
       take("ribbonIcon", home).querySelector(".setting-item-description").textContent = tr("在左侧工具栏显示首页入口，点击在当前标签页打开导航首页。");
-      this.plugin.workbench.renderSettings(group("home", tr("工作台")), group("home", tr("笔记与模板")));
+      this.plugin.workbench.renderSettings(group("home", tr("工作台")), group("home", tr("日记与速记")));
       const pages = group("home", tr("导航页管理"));
       take("navigatorPageTemplate", pages).querySelector(".setting-item-description").textContent = tr("用于创建插件托管的目录页。必须包含 {{navigator}}；插件只会更新自动导航区域。");
       pages.appendChild(templateEditor);
@@ -2069,7 +2031,6 @@ function enhance(BasePlugin, core) {
       this.folderCreatedTimes = new Map();
       this.notePreviews = new Map();
       this.settingsSaveQueue = Promise.resolve();
-      this.templates = new core.TemplateService(this, core);
       this.workbench = new core.WorkbenchService(this, core);
       this.savedFilters = new core.SavedFilters(this,core.FilterService);
       this.filePreviewService = new core.FilePreviewService(this);
@@ -3052,7 +3013,7 @@ function enhance(BasePlugin, core) {
       }
       return `---\n${stringifyYaml(merged).trimEnd()}\n---\n${header ? body.slice(header[0].length) : body}`;
     }
-    async createItem(kind, folderPath, input, properties = {}, leaf = null, templatePath = this.templates.defaultPath("note"), now = new Date()) {
+    async createItem(kind, folderPath, input, properties = {}, leaf = null) {
       if (!["folder", "note"].includes(kind)) throw new Error(tr("无法创建这种类型。"));
       const parent = folderPath ? this.app.vault.getAbstractFileByPath(folderPath) : this.app.vault.getRoot();
       if (!(parent instanceof TFolder)) throw new Error(tr("当前文件夹已不存在，请先刷新导航。"));
@@ -3067,9 +3028,9 @@ function enhance(BasePlugin, core) {
         created = await this.app.vault.createFolder(path);
       } else {
         // Explicit creation stays in this folder even when _node routing is on.
-        const template = await this.templates.read(templatePath);
-        const body = this.templates.body(template, path, now, core.stamp(now), properties);
-        created = await this.workbench.create(path, body);
+        this.navigatorCreatedPaths.add(path);
+        try { created = await this.app.vault.create(path, this.withCreationProperties("", properties)); }
+        finally { this.navigatorCreatedPaths.delete(path); }
       }
       if (this.settings.initialized) {
         try { await this.rebuildByPaths([path, folderPath]); }

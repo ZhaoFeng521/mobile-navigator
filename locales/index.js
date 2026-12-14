@@ -8,6 +8,5 @@ module.exports = {
   de: require("./de.json"),
   fr: require("./fr.json"),
   es: require("./es.json"),
-  pt: require("./pt.json"),
-  uk: require("./uk.json")
+  pt: require("./pt.json")
 };

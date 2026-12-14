@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | **Français** | [Español](./README.es.md) | [Português](./README.pt.md) | [Українська](./README.uk.md)
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | **Français** | [Español](./README.es.md) | [Português](./README.pt.md)
 
 Mobile Home propose un nouvel écran d’accueil et un navigateur de fichiers pour Obsidian, adaptés aux téléphones, tablettes et ordinateurs.
 
@@ -12,7 +12,7 @@ Mobile Home propose un nouvel écran d’accueil et un navigateur de fichiers po
 - **Dossiers filtrés.** Filtrez les notes par étiquette, statut, propriété ou dossier, puis enregistrez vos filtres sur l’accueil.
 - **Trois vues de navigation.** Passez de la vue en icônes à la liste ou aux cartes, avec extraits et aperçus d’images.
 - **Prise de notes rapide.** Créez une note rapide ou une entrée de journal depuis l’accueil, ou une note dans le dossier courant.
-- **Langue de l’interface.** La langue suit Obsidian par défaut, avec l’anglais en secours. Choisissez parmi 10 langues sous Accueil → Version de l’extension → Langue de l’interface, puis réactivez l’extension ou redémarrez Obsidian.
+- **Langue de l’interface.** La langue suit Obsidian par défaut, avec l’anglais en secours. Choisissez parmi 9 langues sous Accueil → Version de l’extension → Langue de l’interface, puis réactivez l’extension ou redémarrez Obsidian.
 
 ## Interface mobile
 

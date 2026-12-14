@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | **English** | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md) | [Українська](./README.uk.md)
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | **English** | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
 Mobile Home gives Obsidian a redesigned home screen and file browser for phones, tablets, and desktops.
 
@@ -12,13 +12,7 @@ Mobile Home gives Obsidian a redesigned home screen and file browser for phones,
 - **Filter folders.** Filter notes by tags, status, properties, or folder scope and save the filters to Home.
 - **Three Browsing Views.** Browse notes in icon, list, or card views with excerpts and image previews.
 - **Quick Capture.** Start a quick note or journal entry from Home, or create a note in the current folder.
-- **Interface language.** Follow Obsidian by default, with English as the fallback. Choose from 10 languages under Home → Plugin version → Interface language, then re-enable the plugin or restart Obsidian.
-
-## Note templates
-
-Go to **Settings → Mobile Home → Home → Notes and templates**. Choose a template folder or search Markdown files across the vault. **New template** opens an editable sample. Set separate defaults for regular and quick notes. Use **Choose template** to switch templates or start with a blank note. **Remember last template** updates the corresponding default after successful creation.
-
-Set an optional title under **More options**. Use `{{title}}` for the final filename without its extension, `{{folder}}` for the parent folder name, and `{{date}}`, `{{time}}`, `{{weekday}}` or `{{date:YYYY-MM}}` for dates and times. Mobile Home does not run Templater scripts. Tags are merged, other properties entered in the form take precedence, and existing journal entries open unchanged.
+- **Interface language.** Follow Obsidian by default, with English as the fallback. Choose from 9 languages under Home → Plugin version → Interface language, then re-enable the plugin or restart Obsidian.
 
 ## Mobile Interface
 

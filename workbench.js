@@ -67,7 +67,7 @@ class SearchPicker extends Modal {
         if (this.choosing) return; this.choosing = true; b.disabled = true;
         try { await this.choose(item); this.close(); } finally { this.choosing = false; b.disabled = false; }
       }, "nc-wb-search-result");
-      if (item.id && item.id !== item.name) el(b, "small", "", item.id);
+      if (item.id !== item.name) el(b, "small", "", item.id);
     }
     if (matches.length > 80) el(this.results, "p", "setting-item-description", tr("共 {0} 项，显示前 80 项；继续输入可缩小范围。", [matches.length]));
   }
@@ -185,7 +185,6 @@ class WorkbenchService {
     s.homeLandscapeReadingCount = [2,4,6].includes(Number(s.homeLandscapeReadingCount)) ? Number(s.homeLandscapeReadingCount) : 4;
     if (!["auto","mobile","landscape"].includes(s.homeLayoutMode)) s.homeLayoutMode = "auto";
     s.homeLandscapeModules = Array.isArray(s.homeLandscapeModules) ? [...new Set(s.homeLandscapeModules.filter(id => LANDSCAPE_MODULES.some(([key]) => key === id)))] : [...DEFAULTS.homeLandscapeModules];
-    this.plugin.templates.normalize();
     this.widgets.normalize();
     this.calendar.normalize();
   }
@@ -194,7 +193,7 @@ class WorkbenchService {
     if (usesChinesePaths()) return;
     const vault = this.app.vault;
     const s = this.plugin.settings;
-    const configuredPaths = [s.homePath, s.diaryFolder, s.quickNoteFolder, s.diaryTemplatePath, s.templateFolder, s.noteTemplatePath, s.quickTemplatePath, ...s.workbenchFolders];
+    const configuredPaths = [s.homePath, s.diaryFolder, s.quickNoteFolder, s.diaryTemplatePath, ...s.workbenchFolders];
     for (const [path] of Object.values(WRITING_FOLDERS)) {
       const folder = vault.getAbstractFileByPath(path);
       if (!(folder instanceof TFolder) || folder.children.length
@@ -264,7 +263,7 @@ class WorkbenchService {
       }
       await this.ensureFolder(folder);
       const again = this.assertDestination(path); if (again) return again;
-      const body = this.plugin.templates.body(template, path, now, info, options.properties);
+      const body = this.plugin.withCreationProperties(template.replace(/\{\{(date|time|weekday)\}\}/g, (_, key) => info[key]), options.properties);
       try { return await this.create(path, body); }
       catch (error) { const found = this.assertDestination(path); if (found) return found; throw error; }
     });
@@ -299,13 +298,12 @@ class WorkbenchService {
       const folder = folderPath(options.folder ?? this.plugin.settings.quickNoteFolder), info = stamp(now);
       const title = (options.title || "").trim().replace(/\.md$/i, "").trim();
       if (title && (title === "." || title === ".." || /[/\\:*?"<>|\u0000-\u001f]/.test(title) || title.endsWith("."))) throw new Error(tr("名称不能包含路径或特殊字符。"));
-      const template = await this.plugin.templates.read(options.templatePath ?? this.plugin.templates.defaultPath("quick"));
+      const body = this.plugin.withCreationProperties("", options.properties);
       await this.ensureFolder(folder);
       for (let index = 1; index <= 10000; index++) {
         const path = `${folder ? folder + "/" : ""}${title || tr("速记 {0} {1}", [info.date, info.filenameTime])}${index === 1 ? "" : "-" + index}.md`;
         if (this.app.vault.getAbstractFileByPath(path)) continue;
         this.assertDestination(path);
-        const body = this.plugin.templates.body(template, path, now, info, options.properties);
         try { return await this.create(path, body); }
         catch (error) { if (!this.app.vault.getAbstractFileByPath(path)) throw error; }
       }
@@ -360,48 +358,6 @@ class WorkbenchService {
     });
     this.app.setting?.close(); await this.plugin.openOrdinaryFile(file, "source", false, leaf); return file;
   }
-  async pickTemplate(choose) {
-    new SearchPicker(this, tr("选择模板"), await this.plugin.templates.choices(), item => choose(item.id)).open();
-  }
-  async createTemplate() {
-    const folder = this.plugin.settings.templateFolder || (usesChinesePaths() ? "模板" : "Templates");
-    const file = await this.run(async () => {
-      await this.ensureFolder(folder);
-      for (let i = 1; i <= 1000; i++) {
-        const path = folder + "/" + tr("新建模板") + (i === 1 ? "" : "-" + i) + ".md";
-        if (this.assertDestination(path)) continue;
-        return this.create(path, "# {{title}}\n\n{{date}} · {{time}}\n\n");
-      }
-      throw new Error(tr("模板重名过多，请先选择已有模板。"));
-    });
-    this.app.setting?.close();
-    return this.plugin.openOrdinaryFile(file, "source");
-  }
-  renderTemplateSettings(parent) {
-    const s = this.plugin.settings;
-    const folder = new Setting(parent).setName(tr("模板文件夹")).setDesc(tr("可选择库内的 Markdown 文件，支持 {{title}}、{{date}}、{{time}}、{{weekday}}、{{folder}} 和 {{date:YYYY-MM}}。"));
-    folder.settingEl.classList.add("nc-wb-template-setting");
-    folder.addDropdown(d => {
-      d.addOption("", tr("整个笔记库"));
-      const paths = new Set(this.plugin.allVaultFolders().map(f => f.path).filter(Boolean));
-      if (s.templateFolder) paths.add(s.templateFolder);
-      for (const path of paths) d.addOption(path, path);
-      d.setValue(s.templateFolder).onChange(v => this.set("templateFolder", v));
-    });
-    action(folder.controlEl, tr("新建模板"), "file-plus", () => this.createTemplate());
-    for (const [key, name] of [["noteTemplatePath", "新建笔记默认模板"], ["quickTemplatePath", "速记默认模板"]]) {
-      const row = new Setting(parent).setName(tr(name)).setDesc(s[key] || tr("空白笔记"));
-      row.settingEl.classList.add("nc-wb-template-setting", "nc-template-default");
-      action(row.controlEl, tr("选择模板"), "file-text", () => this.pickTemplate(async path => {
-        await this.update({ [key]: path });
-        row.setDesc(path || tr("空白笔记"));
-      }));
-    }
-    new Setting(parent).setName(tr("新建时显示模板选择"))
-      .addToggle(t => t.setValue(s.showTemplatePicker).onChange(v => this.set("showTemplatePicker", v)));
-    new Setting(parent).setName(tr("记住上次使用的模板")).setDesc(tr("创建成功后，分别更新普通笔记和速记的默认模板。"))
-      .addToggle(t => t.setValue(s.rememberTemplate).onChange(v => this.set("rememberTemplate", v)));
-  }
   async chooseDiaryTemplate() {
     new SearchPicker(this, tr("搜索日记模板"), await this.candidates("templates"), async item => {
       await this.update({ diaryTemplatePath: item.id }); this.plugin.cardsSettings?.display();
@@ -447,7 +403,6 @@ class WorkbenchService {
           d.setValue(this.plugin.settings[key]).onChange(async v => { await this.set(key, v); this.plugin.cardsSettings?.display(); });
         });
     }
-    this.renderTemplateSettings(writing);
     const row = new Setting(writing).setName(tr("日记模板")).setDesc(tr("新建日记时使用；支持 {{date}}、{{time}}、{{weekday}}。当天文件已存在时只打开，不改写内容。"));
     row.settingEl.classList.add("nc-wb-template-setting");
     el(row.infoEl, "div", "setting-item-description", this.plugin.settings.diaryTemplatePath || tr("首次打开会将现有模板保存为 Markdown 页面。"));
@@ -482,9 +437,9 @@ class WorkbenchService {
       if (!s[key].some(match)) continue; changed = true;
       s[key] = s[key].flatMap(path => match(path) ? newPath === null ? [] : [newPath + path.slice(oldPath.length)] : [path]);
     }
-    for (const key of ["lastOpenedNote", "diaryFolder", "quickNoteFolder", "diaryTemplatePath", "noteTemplatePath", "quickTemplatePath", "templateFolder"]) {
+    for (const key of ["lastOpenedNote", "diaryFolder", "quickNoteFolder", "diaryTemplatePath"]) {
       if (!s[key] || !match(s[key])) continue;
-      if (newPath === null && !["lastOpenedNote", "templateFolder", "noteTemplatePath", "quickTemplatePath"].includes(key)) continue;
+      if (newPath === null && key !== "lastOpenedNote") continue;
       changed = true; s[key] = newPath === null ? "" : newPath + s[key].slice(oldPath.length);
     }
     if (changed) this.plugin.saveSettings().catch(error => console.error(tr("[navigator-cards] 工作台路径更新失败"), error));

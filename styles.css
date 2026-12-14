@@ -2321,19 +2321,3 @@ body:has(.modal-container,.fixture-modal,.nc-sheet-popover) :is(.nc-creation-men
 .nc-desktop-page .nc-desktop-display-settings{width:32px;min-width:32px}.nc-desktop-display-settings .nc-button-label{display:none!important}.nc-desktop-page .nc-folder-home .nc-home-filter-link .nc-home-entry-count{flex:none}
 .nc-desktop-page .nc-floating-header .nc-top-actions .nc-desktop-display-settings .nc-button-label{display:none!important}
 .nc-desktop-page.nc-workbench-page .nc-desktop-categories{display:none}
-
-/* Note template selector */
-.nc-creation-modal .nc-template-select {
-  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px;
-  margin: 4px 0 10px; padding: 8px 12px; border-radius: 10px;
-  background: var(--background-secondary); color: var(--text-normal);
-  border: 1px solid var(--background-modifier-border); box-shadow: none;
-}
-.nc-template-select .nc-button-label { flex: 0 0 auto; font-size: 13px; }
-.nc-template-select .nc-template-value {
-  min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  text-align: end; font-size: 13px; color: var(--text-muted);
-}
-.nc-template-select .nc-button-icon svg { width: 16px; height: 16px; }
-.nc-settings .nc-wb-template-setting :is(select,button) { max-width: 100%; }
-.nc-settings .nc-wb-template-setting .setting-item-description { overflow-wrap: anywhere; }

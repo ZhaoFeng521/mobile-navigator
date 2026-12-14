@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | **繁體中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md) | [Українська](./README.uk.md)
+[简体中文](../../README.md) | **繁體中文** | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Deutsch](./README.de.md) | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
 Mobile Home 為 Obsidian 提供專為手機設計的首頁與檔案瀏覽介面，也支援平板與電腦。
 
@@ -12,7 +12,7 @@ Mobile Home 為 Obsidian 提供專為手機設計的首頁與檔案瀏覽介面�
 - **篩選資料夾。** 依標籤、狀態、屬性或資料夾範圍篩選筆記，並將條件儲存為首頁入口。
 - **三種瀏覽檢視。** 切換圖示、清單與卡片檢視，瀏覽摘要與圖片預覽。
 - **快速記錄。** 在首頁開始速記或日記，或直接在目前的資料夾新增筆記。
-- **介面語言。** 預設跟隨 Obsidian，未設定或不支援時使用英文。可在「首頁 → 外掛版本 → 介面語言」選擇 10 種語言，重新啟用外掛或重啟 Obsidian 後生效。
+- **介面語言。** 預設跟隨 Obsidian，未設定或不支援時使用英文。可在「首頁 → 外掛版本 → 介面語言」選擇 9 種語言，重新啟用外掛或重啟 Obsidian 後生效。
 
 ## 手機介面
 

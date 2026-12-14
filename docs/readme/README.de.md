@@ -1,6 +1,6 @@
 # Mobile Home
 
-[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | **Deutsch** | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md) | [Українська](./README.uk.md)
+[简体中文](../../README.md) | [繁體中文](./README.zh-TW.md) | [English](./README.en.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | **Deutsch** | [Français](./README.fr.md) | [Español](./README.es.md) | [Português](./README.pt.md)
 
 Mobile Home bietet einen für Smartphones gestalteten Startbildschirm und Dateibrowser für Obsidian und funktioniert auch auf Tablets und Desktops.
 
@@ -12,7 +12,7 @@ Mobile Home bietet einen für Smartphones gestalteten Startbildschirm und Dateib
 - **Filterordner.** Filtere Notizen nach Tags, Status, Eigenschaften oder Ordnern und speichere Filter auf der Startseite.
 - **Drei Ansichten.** Wechsle zwischen Symbol-, Listen- und Kartenansicht mit Textauszügen und Bildvorschauen.
 - **Schnellerfassung.** Erstelle Schnellnotizen und Tagebucheinträge auf der Startseite oder eine Notiz direkt im aktuellen Ordner.
-- **Oberflächensprache.** Standardmäßig gilt die Sprache von Obsidian, mit Englisch als Rückfallsprache. Wähle unter Startseite → Plugin-Version → Oberflächensprache aus 10 Sprachen und aktiviere das Plugin erneut oder starte Obsidian neu.
+- **Oberflächensprache.** Standardmäßig gilt die Sprache von Obsidian, mit Englisch als Rückfallsprache. Wähle unter Startseite → Plugin-Version → Oberflächensprache aus 9 Sprachen und aktiviere das Plugin erneut oder starte Obsidian neu.
 
 ## Mobile Oberfläche
 

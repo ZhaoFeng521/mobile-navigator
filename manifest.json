@@ -1,7 +1,7 @@
 {
   "id": "navigator-cards",
   "name": "Mobile Home",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "minAppVersion": "1.4.0",
   "description": "A redesigned mobile home screen and file browser with card, icon, and list views, favorites, saved filters, and quick capture. Also works on tablets and desktops.",
   "author": "ZhaoFeng",
